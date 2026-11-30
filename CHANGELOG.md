@@ -6,6 +6,12 @@ SpeechKit follows semantic versioning. Source-breaking changes ship in a new maj
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-11-29
+
+### Added
+
+- `AppleSpeechInputStream` transcribes caller-supplied PCM on device. Apps can use their existing audio capture, preserve recording-relative timestamps, and receive partial and final results.
+
 ## [3.0.1] - 2026-11-20
 
 - Fix Swift 6.2 builds by synchronizing Relay audio converter input state.

@@ -45,6 +45,10 @@ if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
 
 Apple can revise a volatile segment before finalization. SpeechKit deduplicates by Apple's audio time range rather than by text, so a final result replaces its matching volatile result even when Apple adds punctuation or revises words.
 
+### Transcribe audio you already capture
+
+Use ``AppleSpeechInputStream`` when the app already owns the audio capture or routing. Create an instance for each recording, convert PCM buffers to its ``AppleSpeechInputStream/audioFormat``, and feed an `AsyncStream<AnalyzerInput>`. For transcript times relative to a recording, set each input's `bufferStartTime` on the recording timeline. Finish the continuation when capture ends and await `transcribe(_:onResult:)` to receive pending final results.
+
 ## File Transcription
 
 Use the provider-neutral API when your app only needs text:
@@ -77,6 +81,10 @@ if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
 ```
 
 ## Topics
+
+### Caller-Supplied Audio
+
+- ``AppleSpeechInputStream``
 
 ### Configuration
 
