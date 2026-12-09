@@ -4,6 +4,10 @@ import Foundation
 public enum CohereModelID: String, Sendable, CaseIterable {
     /// Cohere Transcribe model released in March 2026.
     case transcribe032026 = "cohere-transcribe-03-2026"
+    /// Hosted Cohere Transcribe 2.0 (2B).
+    case transcribe2 = "cohere-transcribe-2.0"
+    /// Hosted Cohere Transcribe 2.0 Nano (450M).
+    case transcribe2Nano = "cohere-transcribe-2.0-nano"
 }
 
 /// Cohere language hints for file transcription.

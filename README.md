@@ -691,6 +691,9 @@ let text = try await speech.transcribeAudioFile(
 )
 ```
 
+Cohere's hosted Transcribe 2 and Transcribe 2 Nano models use `.transcribe2` and
+`.transcribe2Nano`. The default remains `.transcribe032026`. [Cohere release notes](https://docs.cohere.com/changelog/transcribe-2)
+
 ### File: Grok
 
 Use Grok for file transcription when you want formatting, diarization, timestamps, or detailed response metadata.

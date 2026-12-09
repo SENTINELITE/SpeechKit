@@ -93,6 +93,20 @@ struct FileTranscriptionClientTests {
         #expect(body.contains("name=\"file\"; filename=\"sample.wav\""))
     }
 
+    @Test(arguments: [CohereModelID.transcribe2, .transcribe2Nano])
+    func cohereTranscribe2UsesHostedModelID(model: CohereModelID) async throws {
+        let client = CohereFileTranscriptionClient(apiKey: "cohere-key")
+        let request = try await client.makeRequest(
+            file: temporaryAudioFileURL(named: "sample.wav"),
+            modelID: model,
+            language: .english,
+            temperature: nil
+        )
+        let body = try #require(request.httpBody).utf8String
+        let expectedModel = model == .transcribe2 ? "cohere-transcribe-2.0" : "cohere-transcribe-2.0-nano"
+        #expect(body.contains("name=\"model\"\r\n\r\n\(expectedModel)\r\n"))
+    }
+
     @Test("Cohere rejects unsupported file extension before request creation")
     func cohereRejectsUnsupportedFileExtension() async {
         let client = CohereFileTranscriptionClient(apiKey: "cohere-key")
