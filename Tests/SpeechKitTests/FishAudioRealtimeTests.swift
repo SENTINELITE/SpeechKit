@@ -975,11 +975,14 @@ struct FishAudioRealtimeSessionTests {
         harness.socket.pushServer(["type": .string("session_started"), "session_id": .string("s_1")])
 
         try await harness.waitUntil { harness.socket.isClosed }
+        let sentAtClose = harness.socket.sentTypes
         #expect(harness.service.connectionState == .error("Failed to start audio capture"))
         #expect(harness.service.lastError as? SpeechAudioCaptureError == .audioEngineError(.requestFailed))
-        // No keepalive keeps the billed session open afterwards.
+        // The keepalive runs from connect, so a slow runner may send one before the close. Nothing else is sent before it, and nothing at all after it.
+        #expect(sentAtClose.first == "config")
+        #expect(sentAtClose.dropFirst().allSatisfy { $0 == "keepalive" })
         try await Task.sleep(for: .milliseconds(200))
-        #expect(harness.socket.sentTypes == ["config"])
+        #expect(harness.socket.sentTypes == sentAtClose)
         #expect(harness.service.connectionState == .error("Failed to start audio capture"))
     }
 
