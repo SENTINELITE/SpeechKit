@@ -131,6 +131,10 @@ struct PublicAPISmokeTests {
             "gemini-transcribe-live-1",
             "gemini-3.5-transcribe-live",
         ])
+        #expect(AquaModelID.allCases.map(\.rawValue) == [
+            "avalon-2",
+            "avalon-v1.5",
+        ])
     }
 
     @Test("Grok model allCases keep the deprecated grok-stt label")

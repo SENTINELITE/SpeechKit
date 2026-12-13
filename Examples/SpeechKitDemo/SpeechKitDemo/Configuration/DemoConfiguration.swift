@@ -748,9 +748,9 @@ final class DemoConfiguration {
         elevenLabsRealtimeMultilingual = defaults.object(forKey: "elevenLabsRealtimeMultilingual") as? Bool ?? false
         elevenLabsRealtimeCommitStrategy = Self.enumValue(for: "elevenLabsRealtimeCommitStrategy", default: .automatic, defaults: defaults)
         elevenLabsRealtimeKeyterms = ""
-        aquaModel = Self.enumValue(for: "aquaModel", default: .avalonV15, defaults: defaults)
+        aquaModel = Self.enumValue(for: "aquaModel", default: .avalon2, defaults: defaults)
         aquaLanguage = Self.optionalEnumValue(for: "aquaLanguage", defaults: defaults)
-        cohereModel = Self.enumValue(for: "cohereModel", default: .transcribe032026, defaults: defaults)
+        cohereModel = Self.enumValue(for: "cohereModel", default: .transcribe2Nano, defaults: defaults)
         cohereLanguage = Self.enumValue(for: "cohereLanguage", default: .english, defaults: defaults)
         cohereTemperature = defaults.string(forKey: "cohereTemperature") ?? "0.2"
         grokModel = Self.enumValue(for: "grokModel", default: .voiceTranscribe2, defaults: defaults)

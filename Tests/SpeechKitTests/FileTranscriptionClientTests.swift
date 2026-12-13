@@ -15,8 +15,24 @@ struct FileTranscriptionClientTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer aqua-key")
         #expect(body.contains("name=\"file\"; filename=\"sample.mp3\""))
         #expect(body.contains("name=\"model\""))
-        #expect(body.contains("\r\n\r\navalon-v1.5\r\n"))
+        #expect(body.contains("\r\n\r\navalon-2\r\n"))
         #expect(!body.contains("name=\"language\""))
+    }
+
+    @Test("Aqua deprecated avalon-v1.5 model still sends its raw value")
+    func aquaDeprecatedAvalonV15StillSendsRawValue() throws {
+        let client = AquaFileTranscriptionClient(apiKey: "aqua-key")
+        let fileURL = temporaryAudioFileURL(named: "sample.mp3")
+        let model = try #require(AquaModelID(rawValue: "avalon-v1.5"))
+
+        let request = try client.makeRequest(
+            file: fileURL,
+            options: AquaFileTranscriptionOptions(modelID: model)
+        )
+        let body = try #require(request.httpBody).utf8String
+
+        #expect(body.contains("\r\n\r\navalon-v1.5\r\n"))
+        #expect(!body.contains("\r\n\r\navalon-2\r\n"))
     }
 
     @Test("Aqua multipart request includes explicit language")
@@ -68,6 +84,17 @@ struct FileTranscriptionClientTests {
         #expect(response.usage.type == "duration")
         #expect(response.usage.seconds == 170.11)
         #expect(response.requestID == "req-123")
+    }
+
+    @Test("Aqua and Cohere defaults use avalon-2 and Transcribe 2 Nano")
+    func aquaAndCohereDefaultModels() throws {
+        #expect(AquaFileTranscriptionOptions().modelID == .avalon2)
+        #expect(AquaConfiguration().modelID == .avalon2)
+        #expect(AquaConfiguration(credential: .apiKey("aqua-key")).modelID == .avalon2)
+        #expect(try AquaConfiguration(languageCode: "en").modelID == .avalon2)
+        #expect(CohereConfiguration().modelID == .transcribe2Nano)
+        #expect(CohereConfiguration(credential: .apiKey("cohere-key")).modelID == .transcribe2Nano)
+        #expect(try CohereConfiguration(languageCode: "en").modelID == .transcribe2Nano)
     }
 
     @Test("Cohere multipart request includes required fields")

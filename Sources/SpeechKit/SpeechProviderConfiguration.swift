@@ -108,7 +108,7 @@ public struct CohereConfiguration: Sendable, Equatable {
     /// Creates a Cohere configuration with a long-lived API key and a typed language value.
     public init(
         apiKey: String = "",
-        modelID: CohereModelID = .transcribe032026,
+        modelID: CohereModelID = .transcribe2Nano,
         language: CohereLanguage = .english,
         temperature: Double? = nil,
         fileEndpoint: URL? = nil
@@ -125,7 +125,7 @@ public struct CohereConfiguration: Sendable, Equatable {
     /// Creates a Cohere configuration with any credential and a typed language value.
     public init(
         credential: SpeechCredential,
-        modelID: CohereModelID = .transcribe032026,
+        modelID: CohereModelID = .transcribe2Nano,
         language: CohereLanguage = .english,
         temperature: Double? = nil,
         fileEndpoint: URL? = nil
@@ -144,7 +144,7 @@ public struct CohereConfiguration: Sendable, Equatable {
     /// - Throws: ``SpeechError/providerFailure(provider:reason:)`` when `languageCode` is not supported.
     public init(
         apiKey: String = "",
-        modelID: CohereModelID = .transcribe032026,
+        modelID: CohereModelID = .transcribe2Nano,
         languageCode: String,
         temperature: Double? = nil,
         fileEndpoint: URL? = nil
@@ -327,7 +327,7 @@ public struct AquaConfiguration: Sendable, Equatable {
     /// Creates an Aqua configuration with a long-lived API key and a typed language value.
     public init(
         apiKey: String = "",
-        modelID: AquaModelID = .avalonV15,
+        modelID: AquaModelID = .avalon2,
         language: AquaLanguage? = nil,
         fileEndpoint: URL? = nil
     ) {
@@ -342,7 +342,7 @@ public struct AquaConfiguration: Sendable, Equatable {
     /// Creates an Aqua configuration with any credential and a typed language value.
     public init(
         credential: SpeechCredential,
-        modelID: AquaModelID = .avalonV15,
+        modelID: AquaModelID = .avalon2,
         language: AquaLanguage? = nil,
         fileEndpoint: URL? = nil
     ) {
@@ -359,7 +359,7 @@ public struct AquaConfiguration: Sendable, Equatable {
     /// - Throws: ``SpeechError/providerFailure(provider:reason:)`` when `languageCode` is not supported.
     public init(
         apiKey: String = "",
-        modelID: AquaModelID = .avalonV15,
+        modelID: AquaModelID = .avalon2,
         languageCode: String?,
         fileEndpoint: URL? = nil
     ) throws {

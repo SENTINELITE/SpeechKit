@@ -48,7 +48,7 @@ for word in response.words ?? [] {
 let speech = SpeechService(
     aqua: AquaConfiguration(
         credential: .apiKey("<AQUA_API_KEY>"),
-        modelID: .avalonV15,
+        modelID: .avalon2,
         language: .english
     )
 )
@@ -62,7 +62,7 @@ let response = try await speech.transcribeAquaAudioFile(file: audioFileURL)
 let speech = SpeechService(
     cohere: CohereConfiguration(
         credential: .apiKey("<COHERE_API_KEY>"),
-        modelID: .transcribe032026,
+        modelID: .transcribe2Nano,
         language: .english,
         temperature: 0.2
     )

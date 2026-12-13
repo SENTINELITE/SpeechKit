@@ -2,8 +2,22 @@ import Foundation
 
 /// Aqua transcription model identifiers supported by SpeechKit.
 public enum AquaModelID: String, Sendable, CaseIterable {
+    /// Aqua Avalon 2, the model ID Aqua's API reference documents.
+    ///
+    /// See https://aquavoice.com/docs/api.
+    case avalon2 = "avalon-2"
     /// Aqua Avalon v1.5.
+    @available(*, deprecated, message: "Aqua documents avalon-v1.5 as a deprecated name for avalon-2. Use avalon2.")
     case avalonV15 = "avalon-v1.5"
+}
+
+extension AquaModelID {
+    // Synthesized conformance is unavailable once cases are deprecated. Raw values
+    // keep the list free of deprecation warnings.
+    public static let allCases: [Self] = [
+        "avalon-2",
+        "avalon-v1.5",
+    ].compactMap(Self.init(rawValue:))
 }
 
 /// Aqua language hints for file transcription.
@@ -33,7 +47,7 @@ public struct AquaFileTranscriptionOptions: Sendable, Equatable {
 
     /// Creates Aqua file transcription options.
     public init(
-        modelID: AquaModelID = .avalonV15,
+        modelID: AquaModelID = .avalon2,
         language: AquaLanguage? = nil
     ) {
         self.modelID = modelID
