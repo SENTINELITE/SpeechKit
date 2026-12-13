@@ -382,7 +382,7 @@ struct ElevenLabsProviderTests {
         }
         #expect(throws: invalidOptionsError) {
             try ElevenLabsRealtimeOptions(
-                keyterms: [String(repeating: "k", count: ElevenLabsValidation.maximumRealtimeKeytermLength + 1)]
+                keyterms: [String(repeating: "k", count: ElevenLabsValidation.maximumRealtimeKeytermCharacters + 1)]
             ).validate(modelID: .scribeV3Live)
         }
         #expect(throws: invalidOptionsError) {
@@ -412,6 +412,36 @@ struct ElevenLabsProviderTests {
             noVerbatim: true,
             entityDetection: .all
         ).validate(modelID: .scribeV3Live)
+    }
+
+    @Test("Realtime keyterms follow the 100-term, 1,000-character limits")
+    func realtimeKeytermLimits() throws {
+        #expect(ElevenLabsValidation.maximumRealtimeKeytermCount == 100)
+        #expect(ElevenLabsValidation.maximumRealtimeKeytermCharacters == 1000)
+
+        let hundredTerms = (0..<100).map { "term\($0)" }
+        try ElevenLabsRealtimeOptions(keyterms: hundredTerms).validate(modelID: .scribeV3Live)
+        try ElevenLabsRealtimeOptions(keyterms: hundredTerms).validate(modelID: .scribeV2Realtime)
+        #expect(throws: invalidOptionsError) {
+            try ElevenLabsRealtimeOptions(keyterms: hundredTerms + ["extra"]).validate(modelID: .scribeV3Live)
+        }
+
+        let thousandCharacters = Array(repeating: String(repeating: "a", count: 10), count: 100)
+        try ElevenLabsValidation.validateRealtimeKeyterms(thousandCharacters)
+        #expect(throws: invalidOptionsError) {
+            try ElevenLabsValidation.validateRealtimeKeyterms(Array(thousandCharacters.dropLast()) + [String(repeating: "a", count: 11)])
+        }
+
+        try ElevenLabsRealtimeOptions(
+            keyterms: [String(repeating: "k", count: 25), "one two three four five six"]
+        ).validate(modelID: .scribeV3Live)
+        #expect(throws: invalidOptionsError) {
+            try ElevenLabsValidation.validateRealtimeKeyterms([""])
+        }
+        #expect(throws: invalidOptionsError) {
+            try ElevenLabsValidation.validateRealtimeKeyterms(["bad{term"])
+        }
+        try ElevenLabsValidation.validateRealtimeKeyterms([])
     }
 
     // MARK: - Realtime connection URL
@@ -947,6 +977,140 @@ struct ElevenLabsProviderTests {
             guard case ElevenLabsError.disconnected = error else { return false }
             return true
         }
+    }
+
+    // MARK: - Realtime keyterm updates
+
+    @Test("update_keyterms encodes the list, and an empty list to clear it")
+    func updateKeytermsEncodes() throws {
+        let data = try JSONEncoder().encode(UpdateKeytermsMessage(keyterms: ["ElevenLabs", "Scribe"]))
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        #expect(object?["message_type"] as? String == "update_keyterms")
+        #expect(object?["keyterms"] as? [String] == ["ElevenLabs", "Scribe"])
+        #expect(object?.count == 2)
+
+        let clearData = try JSONEncoder().encode(UpdateKeytermsMessage(keyterms: []))
+        let clear = try JSONSerialization.jsonObject(with: clearData) as? [String: Any]
+        #expect(clear?["message_type"] as? String == "update_keyterms")
+        #expect((clear?["keyterms"] as? [String])?.isEmpty == true)
+    }
+
+    @Test("Keyterm update replies decode and are not server errors")
+    func keytermUpdateRepliesDecode() throws {
+        #expect(!ElevenLabsMessage.serverErrorTypes.contains("keyterms_updated"))
+        #expect(!ElevenLabsMessage.serverErrorTypes.contains("keyterms_update_rejected"))
+
+        guard case .keytermsUpdated(let updated) = try realtimeMessage(
+            #"{"message_type":"keyterms_updated","keyterm_count":2,"channel_index":null}"#
+        ) else {
+            Issue.record("expected keyterms_updated")
+            return
+        }
+        #expect(updated.keytermCount == 2)
+
+        guard case .keytermsUpdateRejected(let rejected) = try realtimeMessage(
+            #"{"message_type":"keyterms_update_rejected","reason":"too_many_terms","detail":"101 > 100"}"#
+        ) else {
+            Issue.record("expected keyterms_update_rejected")
+            return
+        }
+        #expect(rejected.reason == "too_many_terms")
+    }
+
+    @Test("Rejection reasons map to bounded cases")
+    func keytermRejectionReasonsMap() {
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "too_many_terms") == .tooManyTerms)
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "too_many_characters") == .tooManyCharacters)
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "invalid_keyterm") == .invalidKeyterm)
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "term_banned") == .other("term_banned"))
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "Bad <script> ✓") == .other("badscript"))
+        #expect(ElevenLabsKeytermUpdateRejection(reason: "") == .other("unknown"))
+        #expect(ElevenLabsKeytermUpdateRejection(reason: String(repeating: "x", count: 500)) == .other(String(repeating: "x", count: 64)))
+    }
+
+    @MainActor
+    @Test("An accepted keyterm update is observable")
+    func acceptedKeytermUpdateIsObservable() throws {
+        let service = ElevenLabsService(apiKey: "eleven-key")
+        service.setLifecycleStateForTesting(.listening)
+        #expect(service.keytermUpdateResult == nil)
+
+        service.handleMessageForTesting(try realtimeMessage(
+            #"{"message_type":"keyterms_updated","keyterm_count":3}"#
+        ))
+
+        #expect(service.keytermUpdateResult == .accepted(keytermCount: 3))
+        #expect(service.lastError == nil)
+        #expect(service.connectionState == .listening)
+    }
+
+    @MainActor
+    @Test("A rejected keyterm update keeps the session open without leaking vendor text")
+    func rejectedKeytermUpdateKeepsSessionOpen() throws {
+        let service = ElevenLabsService(apiKey: "eleven-key")
+        service.setLifecycleStateForTesting(.listening)
+
+        service.handleMessageForTesting(try realtimeMessage(
+            #"{"message_type":"keyterms_update_rejected","reason":"invalid_keyterm","detail":"vendor detail abc123"}"#
+        ))
+
+        #expect(service.keytermUpdateResult == .rejected(.invalidKeyterm))
+        #expect(service.lastError == nil)
+        #expect(service.connectionState == .listening)
+        #expect(String(describing: service.keytermUpdateResult).contains("vendor detail") == false)
+
+        service.handleMessageForTesting(try realtimeMessage(
+            #"{"message_type":"keyterms_update_rejected","reason":"new_reason","detail":"vendor detail abc123"}"#
+        ))
+        #expect(service.keytermUpdateResult == .rejected(.other("new_reason")))
+    }
+
+    @MainActor
+    @Test("Keyterm updates need an open session and valid terms")
+    func keytermUpdateRequiresSessionAndValidTerms() async throws {
+        let service = ElevenLabsService(apiKey: "eleven-key")
+
+        await #expect {
+            try await service.updateRealtimeKeyterms(["SpeechKit"])
+        } throws: { error in
+            guard case ElevenLabsError.disconnected = error else { return false }
+            return true
+        }
+
+        service.setLifecycleStateForTesting(.listening)
+        await #expect(throws: invalidOptionsError) {
+            try await service.updateRealtimeKeyterms((0...100).map { "term\($0)" })
+        }
+        await #expect(throws: invalidOptionsError) {
+            try await service.updateRealtimeKeyterms(["bad[term"])
+        }
+
+        service.handleMessageForTesting(try realtimeMessage(
+            #"{"message_type":"keyterms_updated","keyterm_count":1}"#
+        ))
+        // A valid list reaches the socket layer, which fails because no socket is open.
+        await #expect {
+            try await service.updateRealtimeKeyterms([])
+        } throws: { error in
+            guard case ElevenLabsError.disconnected = error else { return false }
+            return true
+        }
+        #expect(service.keytermUpdateResult == nil)
+        #expect(service.options.keyterms.isEmpty)
+    }
+
+    @MainActor
+    @Test("Resetting the session clears the keyterm update result")
+    func resetClearsKeytermUpdateResult() async throws {
+        let service = ElevenLabsService(apiKey: "eleven-key")
+        service.handleMessageForTesting(try realtimeMessage(
+            #"{"message_type":"keyterms_updated","keyterm_count":1}"#
+        ))
+        #expect(service.keytermUpdateResult != nil)
+
+        await service.resetSession()
+
+        #expect(service.keytermUpdateResult == nil)
     }
 
     // MARK: - Configuration resolution

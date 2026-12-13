@@ -200,7 +200,11 @@ public struct ElevenLabsRealtimeOptions: Sendable, Equatable {
     /// Scribe v3 Live only. Each commit is followed by a `diarized_transcript`
     /// message that SpeechKit resolves into speaker-labelled entries.
     public var diarize: Bool
-    /// Terms that bias recognition: up to 50 terms of up to 20 characters each.
+    /// Terms that bias recognition: up to 100 terms and 1,000 characters in total.
+    ///
+    /// ElevenLabs sets no separate per-term length limit for realtime keyterms.
+    /// Call ``ElevenLabsService/updateRealtimeKeyterms(_:)`` to change the list
+    /// of an open session without reconnecting.
     public var keyterms: [String]
     /// The session's keyterm library: up to 10,000 terms of up to 50 characters each, 2 MB in total.
     ///
@@ -288,9 +292,9 @@ enum ElevenLabsValidation {
     /// The most words one file `keyterm` may hold.
     static let maximumFileKeytermWords = 5
     /// The most realtime `keyterms` ElevenLabs accepts.
-    static let maximumRealtimeKeytermCount = 50
-    /// The longest realtime `keyterm` ElevenLabs accepts, in characters.
-    static let maximumRealtimeKeytermLength = 20
+    static let maximumRealtimeKeytermCount = 100
+    /// The most characters all realtime `keyterms` may hold together.
+    static let maximumRealtimeKeytermCharacters = 1000
     /// The most terms a realtime `keyterm_library` holds.
     static let maximumKeytermLibraryCount = 10_000
     /// The longest `keyterm_library` term, in characters.
@@ -315,7 +319,24 @@ enum ElevenLabsValidation {
         guard valid else { throw invalidOptions() }
     }
 
-    /// Rejects keyterms over the count, length, word count, or character limits.
+    /// Rejects realtime keyterms over the count or total character limits, or with an empty or forbidden term.
+    ///
+    /// Realtime keyterms have no per-term length or word limit. The same limits
+    /// apply to connect-time `keyterms` and to `update_keyterms`.
+    static func validateRealtimeKeyterms(_ keyterms: [String]) throws {
+        if keyterms.count > maximumRealtimeKeytermCount { throw invalidOptions() }
+        var totalCharacters = 0
+        for term in keyterms {
+            if term.isEmpty { throw invalidOptions() }
+            if term.rangeOfCharacter(from: forbiddenKeytermCharacters) != nil {
+                throw invalidOptions()
+            }
+            totalCharacters += term.unicodeScalars.count
+        }
+        if totalCharacters > maximumRealtimeKeytermCharacters { throw invalidOptions() }
+    }
+
+    /// Rejects file keyterms over the count, length, word count, or character limits.
     static func validateKeyterms(_ keyterms: [String], maximumCount: Int, maximumLength: Int) throws {
         if keyterms.count > maximumCount { throw invalidOptions() }
         for term in keyterms {
@@ -391,11 +412,7 @@ enum ElevenLabsValidation {
         if let milliseconds = options.minSilenceDurationMilliseconds, milliseconds < 0 {
             throw invalidOptions()
         }
-        try validateKeyterms(
-            options.keyterms,
-            maximumCount: maximumRealtimeKeytermCount,
-            maximumLength: maximumRealtimeKeytermLength
-        )
+        try validateRealtimeKeyterms(options.keyterms)
         try validateKeytermLibrary(options.keytermLibrary)
     }
 }

@@ -145,6 +145,20 @@ actor ElevenLabsWebSocket {
         try await task.send(.string(jsonString))
     }
     
+    func send(_ message: UpdateKeytermsMessage) async throws {
+        try Task.checkCancellation()
+        guard let task = webSocketTask, task.state == .running else {
+            throw ElevenLabsError.disconnected
+        }
+
+        let data = try encoder.encode(message)
+        guard let jsonString = String(data: data, encoding: .utf8) else {
+            throw ElevenLabsError.encodingFailed
+        }
+
+        try await task.send(.string(jsonString))
+    }
+
     func sendEndOfStream() async throws {
         try Task.checkCancellation()
         guard let task = webSocketTask, task.state == .running else {

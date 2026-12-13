@@ -37,6 +37,12 @@ public final class ElevenLabsService {
     /// Scribe v3 Live reports it on every partial transcript, whatever the
     /// commit strategy. It resets to `nil` on each commit.
     public private(set) var turnProbability: Double?
+    /// ElevenLabs' answer to the most recent ``updateRealtimeKeyterms(_:)`` call, or `nil`.
+    ///
+    /// It is `nil` until ElevenLabs answers, and resets on each update and each new session.
+    /// ElevenLabs' replies carry no request identifier, so when updates are sent
+    /// in quick succession this holds whichever reply arrived last.
+    public private(set) var keytermUpdateResult: ElevenLabsKeytermUpdateResult?
     /// The most recent realtime error, if any.
     public private(set) var lastError: Error?
 
@@ -186,6 +192,7 @@ public final class ElevenLabsService {
         }
 
         resetSessionState()
+        keytermUpdateResult = nil
 
         let resolvedCredential: SpeechResolvedCredential
         do {
@@ -296,6 +303,33 @@ public final class ElevenLabsService {
         try await webSocket.send(InputAudioChunk(audioData: Data(), commit: true))
     }
 
+    /// Replaces the open session's keyterms without reconnecting. Pass `[]` to clear them.
+    ///
+    /// The new list applies from the next commit: audio waiting to be
+    /// committed still uses the previous list, and with VAD or turn
+    /// prediction an update sent during a pause applies after the next
+    /// committed utterance. A newer update replaces one that has not applied
+    /// yet. ``keytermUpdateResult`` reports ElevenLabs' answer; a rejected
+    /// list keeps the previous one and leaves the session open.
+    ///
+    /// ``options`` is not changed, so a new session still connects with
+    /// ``ElevenLabsRealtimeOptions/keyterms``. Set it too to keep the list
+    /// across sessions. Keyterm prompting is billed only while a non-empty
+    /// list is in effect.
+    ///
+    /// - Parameter keyterms: Up to 100 terms and 1,000 characters in total.
+    /// - Throws: ``ElevenLabsError/disconnected`` when no session is open, or
+    ///   ``SpeechError/providerFailure(provider:reason:)`` when the list breaks
+    ///   the realtime keyterm limits.
+    public func updateRealtimeKeyterms(_ keyterms: [String]) async throws {
+        guard connectionState.isActive else {
+            throw ElevenLabsError.disconnected
+        }
+        try ElevenLabsValidation.validateRealtimeKeyterms(keyterms)
+        keytermUpdateResult = nil
+        try await webSocket.send(UpdateKeytermsMessage(keyterms: keyterms))
+    }
+
     /// Clears committed and partial realtime transcript text.
     public func clearTranscript() {
         transcriptEntries.removeAll()
@@ -368,6 +402,14 @@ public final class ElevenLabsService {
 
         case .committedTranscriptEntities(let message):
             entityDetections.append(contentsOf: message.entities)
+
+        case .keytermsUpdated(let update):
+            keytermUpdateResult = .accepted(keytermCount: update.keytermCount)
+
+        case .keytermsUpdateRejected(let rejection):
+            let reason = ElevenLabsKeytermUpdateRejection(reason: rejection.reason)
+            Self.logger.notice("ElevenLabs rejected a realtime keyterm update")
+            keytermUpdateResult = .rejected(reason)
 
         case .warning(let notice):
             Self.logger.debug("ElevenLabs realtime warning: \(notice.message ?? "")")
@@ -652,6 +694,7 @@ public final class ElevenLabsService {
         audioManager.stopCapture()
         connectionState = .disconnected
         lastError = nil
+        keytermUpdateResult = nil
         let previous = reconfigurationTask
         reconfigurationTask = Task { [webSocket] in
             await previous?.value
