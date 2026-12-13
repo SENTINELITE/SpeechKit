@@ -147,7 +147,7 @@ print(mistralResponse.text)
 print(mistralResponse.segments)
 ```
 
-Fish Audio returns word segments and punctuated speaker turns when ``FishAudioFileTranscriptionOptions/timestamps`` is `true`, the default. SpeechKit always sends the `transcribe-1-pro` model header. The response keeps Fish Audio's raw fields, and adds ``FishAudioFileTranscriptionResponse/transcriptText`` without speaker markers and ``FishAudioFileTranscriptionResponse/words``, where each word carries its speaker and, where SpeechKit can match it, punctuation from the speaker turns.
+Fish Audio returns word segments and punctuated speaker turns when ``FishAudioFileTranscriptionOptions/timestamps`` is `true`, the default. SpeechKit always sends the model header: `transcribe-2-pro` by default, or `transcribe-1-pro` when ``FishAudioFileTranscriptionOptions/modelID`` selects it. The response keeps Fish Audio's raw fields, and adds ``FishAudioFileTranscriptionResponse/transcriptText`` without speaker markers and ``FishAudioFileTranscriptionResponse/words``, where each word carries its speaker and, where SpeechKit can match it, punctuation from the speaker turns.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 

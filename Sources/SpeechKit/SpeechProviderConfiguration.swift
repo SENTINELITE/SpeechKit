@@ -979,7 +979,7 @@ public struct FishAudioConfiguration: Sendable, Equatable {
     /// Creates a Fish Audio configuration with a long-lived API key.
     public init(
         apiKey: String = "",
-        fileTranscriptionModelID: FishAudioFileTranscriptionModelID = .transcribe1Pro,
+        fileTranscriptionModelID: FishAudioFileTranscriptionModelID = .transcribe2Pro,
         language: String? = nil,
         timestamps: Bool = true,
         diarize: FishAudioDiarization = .auto,
@@ -1008,7 +1008,7 @@ public struct FishAudioConfiguration: Sendable, Equatable {
     /// Creates a Fish Audio configuration with any credential.
     public init(
         credential: SpeechCredential,
-        fileTranscriptionModelID: FishAudioFileTranscriptionModelID = .transcribe1Pro,
+        fileTranscriptionModelID: FishAudioFileTranscriptionModelID = .transcribe2Pro,
         language: String? = nil,
         timestamps: Bool = true,
         diarize: FishAudioDiarization = .auto,

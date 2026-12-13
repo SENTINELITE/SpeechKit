@@ -3,10 +3,18 @@ import Foundation
 /// Fish Audio file transcription model identifiers supported by SpeechKit.
 ///
 /// Fish Audio selects the model from a `model` HTTP header rather than a body
-/// field. A missing or misspelled header silently falls back to the retired
-/// `transcribe-1` model, so SpeechKit always sends this header.
+/// field. A missing or misspelled header silently falls back to `transcribe-1`,
+/// which Fish Audio deprecated and retires on December 31, 2026, so SpeechKit
+/// always sends this header.
+///
+/// See https://docs.fish.audio/developer-guide/models-pricing/models/transcribe-2.md
 public enum FishAudioFileTranscriptionModelID: String, Sendable, CaseIterable {
-    /// Transcribe 1 Pro, Fish Audio's file transcription model.
+    /// Transcribe 2 Pro, Fish Audio's recommended file transcription model.
+    ///
+    /// Takes the same request fields and returns the same response as Transcribe 1 Pro.
+    /// Its `language` hint also accepts ISO 639-3 codes and locales such as `pt-BR`.
+    case transcribe2Pro = "transcribe-2-pro"
+    /// Transcribe 1 Pro, the previous Pro model, which Fish Audio still serves.
     case transcribe1Pro = "transcribe-1-pro"
 }
 
@@ -34,7 +42,10 @@ public enum FishAudioSpeakerCount: Sendable, Equatable {
 public struct FishAudioFileTranscriptionOptions: Sendable, Equatable {
     /// The Fish Audio transcription model to use. Sent as the `model` header.
     public var modelID: FishAudioFileTranscriptionModelID
-    /// A lowercase two-letter ISO 639-1 language hint such as `"en"`, or `nil` to let Fish Audio detect the language.
+    /// A language hint such as `"en"`, or `nil` to let Fish Audio detect the language.
+    ///
+    /// Transcribe 1 Pro takes a lowercase two-letter ISO 639-1 code. Transcribe 2 Pro
+    /// also takes a lowercase ISO 639-3 code or a locale such as `"pt-BR"`.
     ///
     /// The hint helps detection but does not force the transcript language.
     public var language: String?
@@ -61,7 +72,7 @@ public struct FishAudioFileTranscriptionOptions: Sendable, Equatable {
 
     /// Creates Fish Audio file transcription options.
     public init(
-        modelID: FishAudioFileTranscriptionModelID = .transcribe1Pro,
+        modelID: FishAudioFileTranscriptionModelID = .transcribe2Pro,
         language: String? = nil,
         timestamps: Bool = true,
         diarize: FishAudioDiarization = .auto,
@@ -389,7 +400,7 @@ struct FishAudioFileTranscriptionClient {
         request.timeoutInterval = options.timeoutInterval
         request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
         // The model is chosen by this header. Without an exact match Fish Audio
-        // silently runs, and bills, the retired transcribe-1 model.
+        // silently runs, and bills, the deprecated transcribe-1 model.
         request.setValue(options.modelID.rawValue, forHTTPHeaderField: "model")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = SpeechFileUploadSupport.makeMultipartBody(boundary: boundary, parts: parts)
@@ -397,7 +408,7 @@ struct FishAudioFileTranscriptionClient {
     }
 
     private func validate(_ options: FishAudioFileTranscriptionOptions) throws {
-        try FishAudioValidation.validateLanguage(options.language)
+        try FishAudioValidation.validateLanguage(options.language, modelID: options.modelID)
         try FishAudioValidation.validateSpeakerCount(options.speakerCount, diarize: options.diarize)
 
         if options.timeoutInterval <= 0 {
@@ -425,16 +436,38 @@ struct FishAudioFileTranscriptionClient {
 
 /// Validation for Fish Audio requests.
 enum FishAudioValidation {
-    /// Rejects a language that is not a lowercase two-letter ISO 639-1 code.
-    static func validateLanguage(_ language: String?) throws {
+    /// Rejects a language the model does not accept.
+    ///
+    /// Transcribe 1 Pro takes a lowercase two-letter ISO 639-1 code. Transcribe 2 Pro
+    /// also takes a three-letter ISO 639-3 code, either optionally followed by a
+    /// region or script subtag, such as `pt-BR` or `zh-Hant`.
+    static func validateLanguage(_ language: String?, modelID: FishAudioFileTranscriptionModelID) throws {
         guard let language else { return }
-        let isLowercaseTwoLetterCode = language.count == 2
-            && language.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
-        guard isLowercaseTwoLetterCode else {
+        let isValid: Bool
+        switch modelID {
+        case .transcribe1Pro:
+            isValid = isLowercaseCode(language, lengths: 2...2)
+        case .transcribe2Pro:
+            let parts = language.split(separator: "-", omittingEmptySubsequences: false)
+            isValid = (1...2).contains(parts.count)
+                && isLowercaseCode(parts[0], lengths: 2...3)
+                && parts.dropFirst().allSatisfy(isRegionOrScript)
+        }
+        guard isValid else {
             throw SpeechError.providerFailure(
                 provider: .fishAudio,
                 reason: .requestFailed)
         }
+    }
+
+    private static func isLowercaseCode(_ code: some StringProtocol, lengths: ClosedRange<Int>) -> Bool {
+        lengths.contains(code.count) && code.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
+    }
+
+    private static func isRegionOrScript(_ subtag: Substring) -> Bool {
+        let letters = subtag.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("A"..."Z").contains($0) }
+        let digits = subtag.unicodeScalars.allSatisfy { ("0"..."9").contains($0) }
+        return (subtag.count == 2 && letters) || (subtag.count == 3 && digits) || (subtag.count == 4 && letters)
     }
 
     /// Rejects speaker counts that are out of range, empty, or combined with diarization turned off.

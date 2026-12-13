@@ -47,6 +47,21 @@ public struct FishAudioContextItem: Sendable, Equatable {
     }
 }
 
+/// Fish Audio realtime transcription model identifiers supported by SpeechKit.
+///
+/// Fish Audio selects the model from the `model` header. It serves any other
+/// well-formed name as `transcribe-stream-1` without an error, so SpeechKit
+/// checks the model that `session_started` reports and ends the session with
+/// ``FishAudioRealtimeError/modelMismatch(requested:served:)`` when it differs.
+///
+/// See https://docs.fish.audio/developer-guide/models-pricing/models/transcribe-2.md
+public enum FishAudioRealtimeModelID: String, Sendable, CaseIterable {
+    /// Transcribe Stream 2, Fish Audio's recommended realtime model.
+    case transcribeStream2 = "transcribe-stream-2"
+    /// Transcribe Stream 1, the previous realtime model, which Fish Audio still serves.
+    case transcribeStream1 = "transcribe-stream-1"
+}
+
 /// Options for a Fish Audio realtime transcription session.
 ///
 /// SpeechKit sends these values in the `config` message that opens the
@@ -65,6 +80,8 @@ public struct FishAudioRealtimeOptions: Sendable, Equatable {
     /// The longest ``history`` item Fish Audio accepts, in Unicode code points.
     public static let maximumHistoryTextLength = 2000
 
+    /// The realtime model, sent as the `model` header.
+    public var modelID: FishAudioRealtimeModelID
     /// How the session decides that a turn has ended.
     public var mode: FishAudioTurnDetectionMode
     /// A Boolean value that indicates whether Fish Audio sends an early end-of-turn signal in ``FishAudioTurnDetectionMode/auto`` mode.
@@ -102,6 +119,7 @@ public struct FishAudioRealtimeOptions: Sendable, Equatable {
 
     /// Creates Fish Audio realtime session options.
     public init(
+        modelID: FishAudioRealtimeModelID = .transcribeStream2,
         mode: FishAudioTurnDetectionMode = .auto,
         eager: Bool = false,
         silenceTimeout: TimeInterval? = nil,
@@ -112,6 +130,7 @@ public struct FishAudioRealtimeOptions: Sendable, Equatable {
         history: [FishAudioContextItem] = [],
         sampleRate: Int = 16000
     ) {
+        self.modelID = modelID
         self.mode = mode
         self.eager = eager
         self.silenceTimeout = silenceTimeout
@@ -266,6 +285,12 @@ public enum FishAudioRealtimeError: Error, LocalizedError, Sendable, Equatable {
     ///
     /// The open turn was committed first. A new session can start at once.
     case serverRestarting
+    /// Fish Audio served the session with a different model than SpeechKit requested.
+    ///
+    /// Fish Audio serves an unrecognized model name as `transcribe-stream-1`
+    /// instead of refusing it. SpeechKit closes such a session before sending
+    /// audio. `served` is `nil` when Fish Audio named a model SpeechKit does not know.
+    case modelMismatch(requested: FishAudioRealtimeModelID, served: FishAudioRealtimeModelID?)
 
     /// A Boolean value that indicates whether the same session settings may succeed if you start again.
     public var isRetryable: Bool {
@@ -278,7 +303,7 @@ public enum FishAudioRealtimeError: Error, LocalizedError, Sendable, Equatable {
             return code == 4500
         case .serverRestarting, .handshakeTimedOut, .disconnected:
             return true
-        case .invalidURL, .apiKeyMissing:
+        case .invalidURL, .apiKeyMissing, .modelMismatch:
             return false
         }
     }
@@ -313,12 +338,14 @@ public enum FishAudioRealtimeError: Error, LocalizedError, Sendable, Equatable {
             switch code {
             case 4400: return "Fish Audio rejected the session configuration or audio (close 4400)"
             case 4408: return "Fish Audio closed the idle session (close 4408)"
-            case 4413: return "The session reached Fish Audio's 60-minute limit (close 4413)"
+            case 4413: return "The session reached Fish Audio's 3-hour limit (close 4413)"
             case 1009: return "An audio message exceeded Fish Audio's 1 MiB frame limit (close 1009)"
             default: return "Fish Audio closed the session (close \(code))"
             }
         case .serverRestarting:
             return "Fish Audio is restarting; start a new session"
+        case .modelMismatch(let requested, let served):
+            return "Fish Audio served the session with \(served?.rawValue ?? "another model") instead of \(requested.rawValue)"
         }
     }
 }
@@ -543,7 +570,7 @@ struct FishAudioRealtimeServerError: Sendable, Equatable {
 /// Unknown message types decode as ``unknown(_:)`` and unknown fields are
 /// ignored, as Fish Audio's compatibility rules require.
 enum FishAudioRealtimeServerMessage: Sendable, Equatable {
-    case sessionStarted(sessionID: String?, requestID: String?)
+    case sessionStarted(sessionID: String?, requestID: String?, model: String? = nil)
     case speechStart(turnIndex: Int, audioMilliseconds: Int?)
     case userTurnTaken(turnIndex: Int)
     case draft(FishAudioRealtimeDraft)
@@ -574,7 +601,11 @@ enum FishAudioRealtimeServerMessage: Sendable, Equatable {
 
         switch type {
         case "session_started":
-            self = .sessionStarted(sessionID: value["session_id"]?.stringValue, requestID: value["request_id"]?.stringValue)
+            self = .sessionStarted(
+                sessionID: value["session_id"]?.stringValue,
+                requestID: value["request_id"]?.stringValue,
+                model: value["config"]?["model"]?.stringValue
+            )
         case "speech_start":
             self = .speechStart(turnIndex: turnIndex, audioMilliseconds: value["audio_ms"]?.intValue)
         case "user_turn_taken":

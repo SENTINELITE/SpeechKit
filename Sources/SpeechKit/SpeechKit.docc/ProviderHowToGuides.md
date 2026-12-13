@@ -212,7 +212,7 @@ Mistral returns timestamps per segment only, and requires them for diarization, 
 
 ### Fish Audio Files
 
-Fish Audio file transcription uses Transcribe 1 Pro. Timestamps are on by default, so the response carries words with speakers.
+Fish Audio file transcription uses Transcribe 2 Pro (``FishAudioFileTranscriptionModelID/transcribe2Pro``) by default, and ``FishAudioFileTranscriptionModelID/transcribe1Pro`` remains available. Timestamps are on by default, so the response carries words with speakers.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 
@@ -378,7 +378,7 @@ With `diarize` on, each committed entry carries its speaker in ``SpeechTranscrip
 
 ### Fish Audio Realtime
 
-Fish Audio's realtime model, `transcribe-stream-1`, is in preview. Sessions stream 16 kHz mono PCM by default, with drafts, word timings, and speaker labels on.
+Fish Audio's default realtime model is Transcribe Stream 2 (``FishAudioRealtimeModelID/transcribeStream2``); set ``FishAudioRealtimeOptions/modelID`` to ``FishAudioRealtimeModelID/transcribeStream1`` for the previous model. If Fish Audio serves a different model than requested, SpeechKit ends the session with ``FishAudioRealtimeError/modelMismatch(requested:served:)``. Sessions stream 16 kHz mono PCM by default, with drafts, word timings, and speaker labels on.
 
 ```swift
 let speech = SpeechService(
@@ -394,7 +394,7 @@ let speech = SpeechService(
 await speech.startListening(provider: .fishAudio)
 ```
 
-Each committed turn becomes one entry per speaker, with ``SpeechTranscriptEntry/speaker`` set to a label such as `speaker:0`. ``FishAudioTurnDetectionMode/auto`` keeps other voices and noise as non-user turns; choose ``FishAudioTurnDetectionMode/vad`` to end turns after ``FishAudioRealtimeOptions/silenceTimeout`` of silence instead. Fish Audio bills a session for every second it is open, including idle time, and ends a session after 60 minutes. Call ``SpeechService/stopListening()`` as soon as you are done.
+Each committed turn becomes one entry per speaker, with ``SpeechTranscriptEntry/speaker`` set to a label such as `speaker:0`. ``FishAudioTurnDetectionMode/auto`` keeps other voices and noise as non-user turns; choose ``FishAudioTurnDetectionMode/vad`` to end turns after ``FishAudioRealtimeOptions/silenceTimeout`` of silence instead. Fish Audio bills a session for every second it is open, including idle time, and ends a session after 3 hours. Call ``SpeechService/stopListening()`` as soon as you are done.
 
 ### Apple Local Realtime
 

@@ -684,7 +684,7 @@ final class DemoConfiguration {
         didSet { set(mistralRealtimeDelay.rawValue, for: "mistralRealtimeDelay") }
     }
 
-    /// A lowercase two-letter ISO 639-1 hint for Fish Audio files; empty lets Fish Audio detect the language.
+    /// A language hint for Fish Audio files, such as `en` or `pt-BR`; empty lets Fish Audio detect the language.
     var fishAudioLanguage: String {
         didSet { set(fishAudioLanguage, for: "fishAudioLanguage") }
     }
@@ -1312,6 +1312,7 @@ enum DemoFailure {
             case .apiKeyMissing: return "Configure Fish Audio or Relay in Settings."
             case .invalidURL: return "The Fish Audio endpoint is invalid."
             case .disconnected: return "Fish Audio is disconnected."
+            case .modelMismatch: return "Fish Audio served a different realtime model than requested."
             }
         }
         if let failure = error as? SpeechAudioCaptureError {

@@ -241,6 +241,7 @@ See <doc:ShippingInProduction> for the dated provider/capability/auth-placement 
 - ``MistralTurnDetection``
 - ``MistralSpeakerReference``
 - ``MistralTimestampGranularity``
+- ``FishAudioRealtimeModelID``
 - ``FishAudioRealtimeOptions``
 - ``FishAudioTurnDetectionMode``
 - ``FishAudioContextItem``

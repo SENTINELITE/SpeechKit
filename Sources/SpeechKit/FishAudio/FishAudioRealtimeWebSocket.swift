@@ -100,8 +100,6 @@ final class FishAudioURLSessionRealtimeSocket: FishAudioRealtimeSocket, @uncheck
 /// closes a session after 30 seconds without a client message.
 actor FishAudioRealtimeWebSocket {
     static let defaultURL = URL(string: "wss://api.fish.audio/v1/asr/realtime")
-    /// The realtime model, sent as the `model` header.
-    static let modelID = "transcribe-stream-1"
 
     private let socketFactory: FishAudioRealtimeSocketFactory?
     private let keepaliveInterval: Duration
@@ -116,6 +114,7 @@ actor FishAudioRealtimeWebSocket {
     private var didStartSession = false
     private var lastSendInstant = ContinuousClock.now
     private var lastServerError: FishAudioRealtimeServerError?
+    private var requestedModelID: FishAudioRealtimeModelID = .transcribeStream2
 
     init(
         socketFactory: FishAudioRealtimeSocketFactory? = nil,
@@ -154,7 +153,7 @@ actor FishAudioRealtimeWebSocket {
 
         var request = URLRequest(url: url)
         try credential.authorize(&request, provider: .fishAudio, capability: .realtime)
-        request.setValue(modelID, forHTTPHeaderField: "model")
+        request.setValue(options.modelID.rawValue, forHTTPHeaderField: "model")
         return request
     }
 
@@ -185,6 +184,7 @@ actor FishAudioRealtimeWebSocket {
         self.connectionID = connectionID
         didStartSession = false
         lastServerError = nil
+        requestedModelID = options.modelID
 
         let (stream, continuation) = AsyncThrowingStream<FishAudioRealtimeServerMessage, Error>.makeStream()
         self.continuation = continuation
@@ -289,10 +289,22 @@ actor FishAudioRealtimeWebSocket {
         }
 
         switch message {
-        case .sessionStarted:
+        case .sessionStarted(_, _, let servedModel):
             didStartSession = true
             handshakeTimeoutTask?.cancel()
             handshakeTimeoutTask = nil
+            // Fish Audio serves an unknown model name as transcribe-stream-1 instead of
+            // refusing it. A session without the reported model is accepted as requested.
+            if let servedModel, servedModel != requestedModelID.rawValue, let socket {
+                finish(
+                    throwing: FishAudioRealtimeError.modelMismatch(
+                        requested: requestedModelID,
+                        served: FishAudioRealtimeModelID(rawValue: servedModel)
+                    ),
+                    from: socket
+                )
+                return
+            }
         case .error(let serverError):
             lastServerError = serverError
         default:
