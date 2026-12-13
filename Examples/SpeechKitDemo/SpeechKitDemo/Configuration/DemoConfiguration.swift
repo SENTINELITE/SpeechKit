@@ -753,7 +753,7 @@ final class DemoConfiguration {
         cohereModel = Self.enumValue(for: "cohereModel", default: .transcribe032026, defaults: defaults)
         cohereLanguage = Self.enumValue(for: "cohereLanguage", default: .english, defaults: defaults)
         cohereTemperature = defaults.string(forKey: "cohereTemperature") ?? "0.2"
-        grokModel = Self.enumValue(for: "grokModel", default: .stt, defaults: defaults)
+        grokModel = Self.enumValue(for: "grokModel", default: .voiceTranscribe2, defaults: defaults)
         grokLanguage = Self.optionalEnumValue(for: "grokLanguage", defaults: defaults) ?? .english
         grokFormat = defaults.object(forKey: "grokFormat") as? Bool ?? true
         grokDiarize = defaults.object(forKey: "grokDiarize") as? Bool ?? false
@@ -936,6 +936,7 @@ final class DemoConfiguration {
                 multichannel: grokMultichannel,
                 diarize: grokDiarize,
                 realtimeOptions: GrokRealtimeOptions(
+                    modelID: grokModel,
                     language: grokLanguage,
                     interimResults: true,
                     multichannel: false,

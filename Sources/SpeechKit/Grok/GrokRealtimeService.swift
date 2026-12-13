@@ -137,7 +137,7 @@ public final class GrokRealtimeService {
         do {
             try credential.validate(provider: .grok, capability: .realtime, endpoint: realtimeEndpoint ?? GrokRealtimeWebSocket.defaultURL, policy: credentialPolicy)
             try options.validate()
-            let task = Task { try await credential.resolved(for: .grok, capability: .realtime, model: "grok-stt", endpoint: realtimeEndpoint ?? GrokRealtimeWebSocket.defaultURL, policy: credentialPolicy) }
+            let task = Task { try await credential.resolved(for: .grok, capability: .realtime, model: options.modelID.requestModelID, endpoint: realtimeEndpoint ?? GrokRealtimeWebSocket.defaultURL, policy: credentialPolicy) }
             authorizationTask = task
             resolvedCredential = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
             guard isCurrentLifecycleRun(runID), !Task.isCancelled else { return }

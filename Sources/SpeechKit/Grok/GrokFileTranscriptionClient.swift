@@ -11,12 +11,37 @@ public enum GrokAudioFormat: String, Sendable, CaseIterable {
 }
 
 /// Grok speech-to-text model identifiers supported by SpeechKit.
+///
+/// See [Speech to Text: model selection](https://docs.grok.com/developers/model-capabilities/audio/speech-to-text#model-selection).
 public enum GrokModelID: String, Sendable, CaseIterable {
-    /// Grok speech-to-text.
+    /// Grok Voice Transcribe 2.0, xAI's documented speech-to-text model for file and streaming requests.
+    ///
+    /// See [grok-voice-transcribe-2.0](https://docs.grok.com/developers/models/grok-voice-transcribe-2.0).
+    case voiceTranscribe2 = "grok-voice-transcribe-2.0"
+    /// A legacy SpeechKit label that xAI never documented as a speech-to-text model.
+    ///
+    /// SpeechKit sends `grok-voice-transcribe-2.0` for this case.
+    @available(*, deprecated, message: "xAI does not document grok-stt; its speech-to-text model is grok-voice-transcribe-2.0. Use voiceTranscribe2.")
     case stt = "grok-stt"
 }
 
+extension GrokModelID {
+    // Synthesized conformance is unavailable once cases are deprecated. Raw values
+    // keep the list free of deprecation warnings.
+    public static let allCases: [Self] = [
+        "grok-voice-transcribe-2.0",
+        "grok-stt",
+    ].compactMap(Self.init(rawValue:))
+
+    /// The model ID SpeechKit sends to xAI and uses for credential and relay routing.
+    var requestModelID: String {
+        rawValue == "grok-stt" ? Self.voiceTranscribe2.rawValue : rawValue
+    }
+}
+
 /// Timestamp granularities supported by Grok transcription.
+///
+/// xAI always returns word timestamps in `words`, so SpeechKit no longer sends this value.
 public enum GrokTimestampGranularity: String, Sendable, CaseIterable {
     /// Word-level timestamps.
     case word
@@ -90,7 +115,7 @@ public struct GrokFileTranscriptionOptions: Sendable, Equatable {
     public var channels: Int?
     /// A Boolean value that indicates whether Grok should identify speakers.
     public var diarize: Bool
-    /// The timestamp granularities to request.
+    /// Retained for source compatibility. xAI always returns word timestamps, so SpeechKit doesn't send this value.
     public var timestampGranularities: [GrokTimestampGranularity]
     /// The raw audio format, required for raw audio uploads.
     public var audioFormat: GrokAudioFormat?
@@ -101,7 +126,7 @@ public struct GrokFileTranscriptionOptions: Sendable, Equatable {
 
     /// Creates Grok file transcription options.
     public init(
-        modelID: GrokModelID = .stt,
+        modelID: GrokModelID = .voiceTranscribe2,
         language: GrokLanguage? = nil,
         format: Bool = false,
         multichannel: Bool = false,
@@ -231,7 +256,7 @@ struct GrokFileTranscriptionClient {
             throw SpeechError.providerNotConfigured(.grok)
         }
         try validate(options)
-        let resolved = try await credential.resolved(for: .grok, model: options.modelID.rawValue, endpoint: uploadURL)
+        let resolved = try await credential.resolved(for: .grok, model: options.modelID.requestModelID, endpoint: uploadURL)
         return try makeRequest(file: file, options: options, secret: resolved.secret)
     }
 
@@ -262,15 +287,15 @@ struct GrokFileTranscriptionClient {
         try validate(options)
         let audioData = try readFileData(from: file, options: options)
         let boundary = "SpeechKit-\(UUID().uuidString)"
-        var parts: [SpeechMultipartFormPart] = [
+        var parts = makeOptionParts(options)
+        parts.append(
             .file(
                 name: "file",
                 fileURL: credential.uploadFileURL(file),
                 fileData: audioData,
                 contentType: SpeechFileUploadSupport.mimeType(for: credential.uploadFileURL(file))
             )
-        ]
-        parts.append(contentsOf: makeOptionParts(options))
+        )
 
         var request = URLRequest(url: uploadURL)
         request.httpMethod = "POST"
@@ -283,12 +308,8 @@ struct GrokFileTranscriptionClient {
 
     private func makeOptionParts(_ options: GrokFileTranscriptionOptions) -> [SpeechMultipartFormPart] {
         var parts: [SpeechMultipartFormPart] = [
-            .text(name: "model", value: options.modelID.rawValue)
+            .text(name: "model", value: options.modelID.requestModelID)
         ]
-
-        for granularity in options.timestampGranularities {
-            parts.append(.text(name: "timestamp_granularities", value: granularity.rawValue))
-        }
 
         if let language = options.language {
             parts.append(.text(name: "language", value: language.rawValue))

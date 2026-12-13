@@ -14,6 +14,8 @@ public enum GrokRealtimeAudioEncoding: String, Sendable, CaseIterable {
 ///
 /// SpeechKit sends these values as Grok realtime WebSocket query parameters.
 public struct GrokRealtimeOptions: Sendable, Equatable {
+    /// The Grok speech-to-text model to stream with.
+    public var modelID: GrokModelID
     /// An optional language hint.
     public var language: GrokLanguage?
     /// The raw audio sample rate, in hertz.
@@ -37,6 +39,7 @@ public struct GrokRealtimeOptions: Sendable, Equatable {
 
     /// Creates Grok realtime session options.
     public init(
+        modelID: GrokModelID = .voiceTranscribe2,
         language: GrokLanguage? = nil,
         sampleRate: Int = 16000,
         encoding: GrokRealtimeAudioEncoding = .pcm,
@@ -48,6 +51,7 @@ public struct GrokRealtimeOptions: Sendable, Equatable {
         fillerWords: Bool = false,
         keyTerms: [String] = []
     ) {
+        self.modelID = modelID
         self.language = language
         self.sampleRate = sampleRate
         self.encoding = encoding
@@ -82,6 +86,7 @@ public struct GrokRealtimeOptions: Sendable, Equatable {
         try validate()
 
         var items: [URLQueryItem] = [
+            URLQueryItem(name: "model", value: modelID.requestModelID),
             URLQueryItem(name: "sample_rate", value: String(sampleRate)),
             URLQueryItem(name: "encoding", value: encoding.rawValue),
             URLQueryItem(name: "interim_results", value: String(interimResults)),

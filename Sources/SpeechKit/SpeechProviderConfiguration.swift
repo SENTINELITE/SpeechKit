@@ -191,7 +191,7 @@ public struct GrokConfiguration: Sendable, Equatable {
     public var multichannel: Bool
     /// A Boolean value that indicates whether Grok should identify speakers.
     public var diarize: Bool
-    /// The timestamp granularities to request from Grok.
+    /// Retained for source compatibility. xAI always returns word timestamps, so SpeechKit doesn't send this value.
     public var timestampGranularities: [GrokTimestampGranularity]
     /// The default Grok realtime transcription options.
     public var realtimeOptions: GrokRealtimeOptions
@@ -205,7 +205,7 @@ public struct GrokConfiguration: Sendable, Equatable {
     /// Creates a Grok configuration with a long-lived API key and a typed language value.
     public init(
         apiKey: String = "",
-        modelID: GrokModelID = .stt,
+        modelID: GrokModelID = .voiceTranscribe2,
         language: GrokLanguage? = nil,
         format: Bool = false,
         multichannel: Bool = false,
@@ -234,7 +234,7 @@ public struct GrokConfiguration: Sendable, Equatable {
     /// Creates a Grok configuration with any credential and a typed language value.
     public init(
         credential: SpeechCredential,
-        modelID: GrokModelID = .stt,
+        modelID: GrokModelID = .voiceTranscribe2,
         language: GrokLanguage? = nil,
         format: Bool = false,
         multichannel: Bool = false,
@@ -265,7 +265,7 @@ public struct GrokConfiguration: Sendable, Equatable {
     /// - Throws: ``SpeechError/providerFailure(provider:reason:)`` when `languageCode` is not supported.
     public init(
         apiKey: String = "",
-        modelID: GrokModelID = .stt,
+        modelID: GrokModelID = .voiceTranscribe2,
         languageCode: String?,
         format: Bool = false,
         multichannel: Bool = false,

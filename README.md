@@ -461,7 +461,7 @@ await speech.startListening(provider: .openAI)
 
 ### Realtime: Grok
 
-Grok realtime options live in `GrokRealtimeOptions`. Use them for language hints, sample rate, endpointing, diarization, and key terms.
+Grok realtime options live in `GrokRealtimeOptions`. Use them for the model, language hints, sample rate, endpointing, diarization, and key terms. SpeechKit sends `model=grok-voice-transcribe-2.0` by default.
 
 ```swift
 let speech = SpeechService(
@@ -696,7 +696,7 @@ Cohere's hosted Transcribe 2 and Transcribe 2 Nano models use `.transcribe2` and
 
 ### File: Grok
 
-Use Grok for file transcription when you want formatting, diarization, timestamps, or detailed response metadata.
+Use Grok for file transcription when you want formatting, diarization, word timestamps, or detailed response metadata. Grok file and realtime requests default to `.voiceTranscribe2` (`grok-voice-transcribe-2.0`), xAI's documented [speech-to-text model](https://docs.grok.com/developers/model-capabilities/audio/speech-to-text#model-selection). `.stt` (`grok-stt`) is deprecated because xAI never documented that ID; SpeechKit sends `grok-voice-transcribe-2.0` for it. xAI always returns word timestamps in `words`, so `timestampGranularities` is no longer sent.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 
@@ -706,8 +706,7 @@ let speech = SpeechService(
         credential: .apiKey("<XAI_API_KEY>"),
         language: .english,
         format: true,
-        diarize: true,
-        timestampGranularities: [.word]
+        diarize: true
     )
 )
 

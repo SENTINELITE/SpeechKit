@@ -84,7 +84,7 @@ extension SpeechService {
             return config
         }
         guard let relaySession else { throw SpeechFailure(.invalidEndpoint) }
-        let model = capability == .fileTranscription ? config.modelID.rawValue : "grok-stt"
+        let model = capability == .fileTranscription ? config.modelID.requestModelID : config.realtimeOptions.modelID.requestModelID
         let route = try await relaySession.route(provider: .grok, capability: capability, model: model,
                                                   allowVendorTokens: credentialPolicy != .relayOnly)
         try Task.checkCancellation()
