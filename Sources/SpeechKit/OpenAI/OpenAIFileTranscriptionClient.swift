@@ -110,7 +110,8 @@ public enum OpenAIRealtimeSessionModelID: String, Sendable, CaseIterable {
     /// OpenAI Realtime model used to host realtime transcription sessions.
     ///
     /// OpenAI shuts this model down on January 20, 2027. Its listed replacement, `gpt-realtime-2.1`,
-    /// does not support transcription sessions.
+    /// does not support transcription sessions. SpeechKit connects with `intent=transcription` and does
+    /// not send this identifier to OpenAI.
     case gptRealtime = "gpt-realtime"
 }
 

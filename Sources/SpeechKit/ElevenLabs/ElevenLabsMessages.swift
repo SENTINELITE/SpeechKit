@@ -10,8 +10,9 @@ public enum ElevenLabsModelID: String, Sendable, CaseIterable {
     case scribeV3Live = "scribe_v3_live"
     /// ElevenLabs Scribe v1 file transcription.
     ///
-    /// ElevenLabs scheduled this model for removal on July 9, 2026.
-    @available(*, deprecated, message: "ElevenLabs scheduled scribe_v1 for removal on July 9, 2026. Use scribeV3.")
+    /// Since November 30, 2026, ElevenLabs transcribes requests that name `scribe_v1` with `scribe_v3`,
+    /// at Scribe v3 pricing, concurrency, and burst limits.
+    @available(*, deprecated, message: "Since November 30, 2026, ElevenLabs routes scribe_v1 requests to scribe_v3 at Scribe v3 pricing. Use scribeV3.")
     case scribeV1 = "scribe_v1"
     /// ElevenLabs Scribe v2 file transcription.
     case scribeV2 = "scribe_v2"

@@ -280,6 +280,8 @@ for entry in speech.transcriptEntries {
 
 ### OpenAI Realtime
 
+OpenAI shuts down the `gpt-realtime` session model on January 20, 2027. SpeechKit opens transcription sessions with `intent=transcription` and does not send `realtimeSessionModelID` to OpenAI. The deprecated realtime `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, and `whisper-1` transcription models shut down on February 26, 2027; use `gpt-live-transcribe` or `gpt-transcribe`.
+
 ```swift
 let speech = SpeechService(
     openAI: OpenAIConfiguration(

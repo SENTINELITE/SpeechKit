@@ -257,7 +257,7 @@ Provider contracts reviewed on **2026-10-29**; SDK placement checked against the
 | Gemini file / Files API | Live tokens are unsupported; Google OAuth is a separate IAM contract | `.apiKey`, `x-goog-api-key`; `.bearer` for separately authorized Google OAuth, `Authorization: Bearer` |
 | Gemini Live | `POST /v1beta/auth_tokens`; default 60 seconds to start, 30 minutes for messages, one use; constraints can lock setup fields | `.vendorToken`, `Authorization: Token` on `v1beta/...GenerativeService.BidiGenerateContentConstrained` |
 | Mistral file | None documented for `/v1/audio/transcriptions` | `.apiKey`, `Authorization: Bearer` |
-| Mistral realtime | `POST /v1/client/sessions`, realtime purpose and model; about 900 seconds, reusable, model-scoped | `.vendorToken`, `Sec-WebSocket-Protocol: realtime, <token>`; SDK allows only `.voxtralMiniTranscribeRealtime2602`, not Voxtral 3 |
+| Mistral realtime | `POST /v1/client/sessions`, realtime purpose and model; about 900 seconds, reusable, model-scoped | Not supported: `.vendorToken` fails with `unsupportedAuthentication` before token resolution. Use `SpeechRelay` or `.apiKey` |
 | Grok file / streaming STT | None documented for HTTP or WebSocket `/v1/stt`; voice `/v1/realtime` client secrets are a different contract | `.apiKey`, `Authorization: Bearer`; use a relay for app-owned authority |
 | Fish Audio file / realtime | None documented for `/v1/asr` or `/v1/asr/realtime`; agent-session tokens are unrelated | `.apiKey`, `Authorization: Bearer`; use a relay for app-owned authority |
 | Meta file | None documented for `/v1/asr/transcribe` | `.apiKey`, `Authorization: Bearer` |
@@ -268,7 +268,7 @@ Provider contracts reviewed on **2026-10-29**; SDK placement checked against the
 
 ElevenLabs static keys use `xi-api-key`. Gemini Live static keys use the `key` query on the non-constrained method; a native token uses the header and constrained method instead. TLS protects query strings in transit, but request URLs can still reach client, proxy, or server logs. Never log credential-bearing URLs.
 
-Mint native tokens on an authenticated backend with the vendor key held there. Check provider, capability, model, and permitted destinations before issuing a token. Expiry is not a session-duration limit: an established session may outlive the token. OpenAI session settings remain client-overridable; a token is not an immutable spend cap. Gemini's configurable timestamps must each be less than 20 hours ahead; `uses: 0` permits unlimited uses, and session resumption does not consume another use. Mistral's documented native-token contract covers the legacy 2602 model; keep Voxtral 3 on the relay until that contract is verified.
+Mint native tokens on an authenticated backend with the vendor key held there. Check provider, capability, model, and permitted destinations before issuing a token. Expiry is not a session-duration limit: an established session may outlive the token. OpenAI session settings remain client-overridable; a token is not an immutable spend cap. Gemini's configurable timestamps must each be less than 20 hours ahead; `uses: 0` permits unlimited uses, and session resumption does not consume another use. SpeechKit no longer accepts Mistral native tokens. Mistral's documented native-token contract covered only `voxtral-mini-transcribe-realtime-2602`, which SpeechKit removed and Mistral retires on April 30, 2027; Voxtral 3 support is unverified, so keep Mistral realtime on the relay.
 
 References for the dated review: [ElevenLabs tokens](https://elevenlabs.io/docs/api-reference/tokens/create), [OpenAI Realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription), [Gemini ephemeral tokens](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens), [Mistral realtime authentication](https://docs.mistral.ai/studio/audio/speech_to_text/realtime_transcription/client_auth), [xAI STT](https://docs.x.ai/developers/model-capabilities/audio/speech-to-text), [Fish Audio STT](https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text), [Meta STT](https://dev.meta.ai/docs/speech-to-text/), [Cohere transcription](https://docs.cohere.com/reference/create-audio-transcription), and [Aqua API](https://aquavoice.com/docs/api).
 
@@ -451,6 +451,8 @@ try await elevenLabs.updateRealtimeKeyterms(["SpeechKit", "Scribe"])
 ### Realtime: OpenAI
 
 OpenAI defaults to `gpt-live-transcribe` for low-latency microphone transcription. Use `gpt-transcribe` for committed Realtime turns when detected languages are required. Both models accept a prompt, keyword hints, and multiple expected input languages.
+
+OpenAI shuts down the `gpt-realtime` session model on January 20, 2027. SpeechKit opens transcription sessions with `intent=transcription` and does not send `realtimeSessionModelID` to OpenAI. The deprecated realtime `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, and `whisper-1` transcription models shut down on February 26, 2027; use `gpt-live-transcribe` or `gpt-transcribe`.
 
 ```swift
 let speech = SpeechService(
