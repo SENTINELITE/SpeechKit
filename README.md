@@ -21,7 +21,7 @@ It supports two workflows:
 - ElevenLabs Scribe v3 for file uploads and Scribe v3 Live for realtime sessions, with speaker diarization, turn prediction, keyterms, and entity detection.
 - Meta Muse Voice Transcribe and Gemini 3.5 Transcribe for both realtime sessions and file uploads.
 - Mistral Voxtral Transcribe 3 for realtime sessions and file uploads, with speaker diarization you can turn on per request or per session.
-- Fish Audio Transcribe 1 Pro for file uploads and Transcribe Stream 1 (in preview) for realtime sessions, with speaker labels and word timings.
+- Fish Audio Transcribe 2 Pro for file uploads and Transcribe Stream 2 for realtime sessions, with speaker labels and word timings. Transcribe 1 Pro and Transcribe Stream 1 remain selectable.
 - On-device Apple Speech support for apps running on iOS 26, macOS 26, or visionOS 26.
 - Security-scoped file overloads for document picker workflows.
 - A runnable iOS demo app for trying realtime transcription, recorded dictation uploads, and file transcription.
@@ -560,7 +560,9 @@ Mistral cannot combine diarization with turn detection, so with `diarize` on Spe
 
 ### Realtime: Fish Audio
 
-Fish Audio Transcribe Stream 1 streams 16-bit mono PCM, 16 kHz by default. The realtime model is in preview, so its behavior may change. `FishAudioRealtimeOptions` sets turn detection, live drafts, word timings, diarization, and recognition terms.
+Fish Audio realtime sessions stream 16-bit mono PCM, 16 kHz by default. `FishAudioRealtimeOptions` sets the model, turn detection, live drafts, word timings, diarization, and recognition terms. The default model is Transcribe Stream 2 (`.transcribeStream2`); set `modelID: .transcribeStream1` to keep the previous model.
+
+Fish Audio serves an unrecognized model name as `transcribe-stream-1` instead of refusing it. SpeechKit compares the model that `session_started` reports with the one it requested, and ends a mismatched session before sending audio with `FishAudioRealtimeError.modelMismatch(requested:served:)`.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 
@@ -586,7 +588,7 @@ Fish Audio transcribes turn by turn. The open turn's latest draft is the partial
 
 In `.auto` mode Fish Audio marks other voices and noise as non-user turns. SpeechKit keeps them, so a transcript of a room still includes everyone. `SpeechService` does not report turn kinds. If you only want the user's turns, drive a `FishAudioRealtimeService` directly and read `kind` from `committedTurns` or `turn(for:)`. Use `.vad` to end turns after a silence, or `.manual` with `FishAudioRealtimeService.finalizeTurn()` for push-to-talk.
 
-Fish Audio bills a realtime session for every second the socket is open, idle time included. Call `stopListening()` as soon as you are done. Sessions last up to 60 minutes.
+Fish Audio bills a realtime session for every second the socket is open, idle time included. Call `stopListening()` as soon as you are done. Sessions last up to 3 hours.
 
 ### Realtime: Apple Local Speech
 
@@ -888,7 +890,7 @@ Mistral returns timestamps per segment only. Diarization requires segment timest
 
 ### File: Fish Audio
 
-Fish Audio file transcription uses Transcribe 1 Pro. The provider-neutral API returns text without speaker markers. Sound cues such as `[laughter]` stay in the text unless you set `tagAudioEvents` to `false`.
+Fish Audio file transcription uses Transcribe 2 Pro by default; set `fileTranscriptionModelID: .transcribe1Pro` to keep the previous model. With Transcribe 2 Pro, `language` also accepts ISO 639-3 codes and locales such as `pt-BR`. The provider-neutral API returns text without speaker markers. Sound cues such as `[laughter]` stay in the text unless you set `tagAudioEvents` to `false`.
 
 ```swift
 let text = try await speech.transcribeAudioFile(

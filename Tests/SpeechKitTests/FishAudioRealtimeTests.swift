@@ -290,6 +290,10 @@ struct FishAudioRealtimeMessageTests {
     func serverMessagesDecode() throws {
         #expect(try decodeServer(["type": .string("session_started"), "seq": .uint(0), "session_id": .string("s_1"), "request_id": .string("r_1"), "limits": .map([])])
             == .sessionStarted(sessionID: "s_1", requestID: "r_1"))
+        #expect(try decodeServer([
+            "type": .string("session_started"), "session_id": .string("s_1"),
+            "config": .map([(key: .string("model"), value: .string("transcribe-stream-2"))])
+        ]) == .sessionStarted(sessionID: "s_1", requestID: nil, model: "transcribe-stream-2"))
         #expect(try decodeServer(["type": .string("speech_start"), "turn_index": .uint(2), "audio_ms": .uint(300)])
             == .speechStart(turnIndex: 2, audioMilliseconds: 300))
         #expect(try decodeServer(["type": .string("draft"), "turn_index": .uint(0), "text": .string("hi"), "settled_text": .string(""), "brand_new_field": .array([])])
@@ -421,7 +425,15 @@ struct FishAudioRealtimeMessageTests {
         let request = try FishAudioRealtimeWebSocket.makeConnectRequest(credential: .apiKey("fish-key"), options: FishAudioRealtimeOptions())
         #expect(request.url?.absoluteString == "wss://api.fish.audio/v1/asr/realtime")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fish-key")
-        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-stream-1")
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-stream-2")
+        #expect(FishAudioRealtimeOptions().modelID == .transcribeStream2)
+        #expect(FishAudioRealtimeModelID.allCases.map(\.rawValue) == ["transcribe-stream-2", "transcribe-stream-1"])
+
+        let stream1 = try FishAudioRealtimeWebSocket.makeConnectRequest(
+            credential: .apiKey("fish-key"),
+            options: FishAudioRealtimeOptions(modelID: .transcribeStream1)
+        )
+        #expect(stream1.value(forHTTPHeaderField: "model") == "transcribe-stream-1")
 
         let endpoint = try #require(URL(string: "wss://proxy.example.com/fish/realtime"))
         let proxied = try FishAudioRealtimeWebSocket.makeConnectRequest(credential: .bearer("fish-token"), options: FishAudioRealtimeOptions(), endpoint: endpoint)
@@ -763,7 +775,7 @@ struct FishAudioRealtimeSessionTests {
 
         let request = try #require(harness.socket.request)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fish-key")
-        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-stream-1")
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-stream-2")
 
         harness.socket.pushServer(["type": .string("session_started"), "seq": .uint(0), "session_id": .string("s_1"), "request_id": .string("r_1")])
         try await harness.waitUntil { harness.service.connectionState == .listening }
@@ -866,6 +878,60 @@ struct FishAudioRealtimeSessionTests {
         idle.socket.push(.closed(code: 4408, reason: "idle"))
         try await idle.waitUntil { !idle.service.connectionState.isLifecycleActive }
         #expect(idle.service.lastError as? FishAudioRealtimeError == .sessionClosed(code: 4408))
+    }
+
+    @Test("Fish Audio ends the session when Fish Audio serves a different model")
+    func servedModelMismatch() async throws {
+        let harness = FishAudioHarness()
+        await harness.service.startListening()
+        try await harness.waitUntil { harness.socket.sentMessages.count == 1 }
+
+        harness.socket.pushServer([
+            "type": .string("session_started"), "session_id": .string("s_1"),
+            "config": .map([(key: .string("model"), value: .string("transcribe-stream-1"))])
+        ])
+
+        try await harness.waitUntil { !harness.service.connectionState.isLifecycleActive }
+        let error = harness.service.lastError as? FishAudioRealtimeError
+        #expect(error == .modelMismatch(requested: .transcribeStream2, served: .transcribeStream1))
+        #expect(error?.isRetryable == false)
+        #expect(harness.audio.isCapturing == false)
+        #expect(harness.socket.isClosed)
+        #expect(!harness.socket.sentTypes.contains("audio"))
+    }
+
+    @Test("Fish Audio accepts a session that serves the requested model")
+    func servedModelMatches() async throws {
+        let harness = FishAudioHarness(options: FishAudioRealtimeOptions(modelID: .transcribeStream1))
+        await harness.service.startListening()
+        try await harness.waitUntil { harness.socket.sentMessages.count == 1 }
+        #expect(harness.socket.request?.value(forHTTPHeaderField: "model") == "transcribe-stream-1")
+
+        harness.socket.pushServer([
+            "type": .string("session_started"), "session_id": .string("s_1"),
+            "config": .map([(key: .string("model"), value: .string("transcribe-stream-1"))])
+        ])
+
+        try await harness.waitUntil { harness.service.connectionState == .listening }
+        #expect(harness.service.lastError == nil)
+        await harness.service.stopListening()
+    }
+
+    @Test("Fish Audio resolves credentials for the configured realtime model")
+    func credentialContextUsesConfiguredModel() async throws {
+        let models = FishAudioModelRecorder()
+        let harness = FishAudioHarness(
+            credential: .bearer(SpeechTokenResolver { context in
+                models.record(context.model)
+                return "fish-token"
+            }),
+            options: FishAudioRealtimeOptions(modelID: .transcribeStream1)
+        )
+        await harness.service.startListening()
+        try await harness.waitUntil { harness.socket.sentMessages.count == 1 }
+
+        #expect(models.values == ["transcribe-stream-1"])
+        await harness.service.stopListening()
     }
 
     @Test("Fish Audio fails the session when session_started never arrives")
@@ -1167,6 +1233,7 @@ private final class FishAudioHarness {
 
     init(
         credential: SpeechCredential = .apiKey("fish-key"),
+        options: FishAudioRealtimeOptions = FishAudioRealtimeOptions(),
         keepaliveInterval: Duration = .seconds(60),
         handshakeTimeout: Duration = .seconds(5),
         gracefulStopTimeout: Duration = .seconds(5)
@@ -1184,7 +1251,7 @@ private final class FishAudioHarness {
         )
         service = FishAudioRealtimeService(
             credential: credential,
-            options: FishAudioRealtimeOptions(),
+            options: options,
             realtimeEndpoint: URL(string: "wss://proxy.example.com/fish"),
             audioSource: audio,
             webSocket: webSocket,
@@ -1213,6 +1280,17 @@ private final class FishAudioHarness {
             }
             try await Task.sleep(for: .milliseconds(5))
         }
+    }
+}
+
+private final class FishAudioModelRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var models: [String] = []
+
+    var values: [String] { lock.withLock { models } }
+
+    func record(_ model: String) {
+        lock.withLock { models.append(model) }
     }
 }
 

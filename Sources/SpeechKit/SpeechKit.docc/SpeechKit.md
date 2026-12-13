@@ -179,6 +179,7 @@ The relay template is a self-hosted sibling repository, [speechkit-relay](https:
 - ``FishAudioSpeakerTurn``
 - ``FishAudioTranscriptWord``
 - ``FishAudioFileTranscriptionResponse``
+- ``FishAudioRealtimeModelID``
 - ``FishAudioRealtimeOptions``
 - ``FishAudioTurnDetectionMode``
 - ``FishAudioContextItem``

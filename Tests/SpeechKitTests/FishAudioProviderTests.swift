@@ -6,18 +6,30 @@ import Testing
 struct FishAudioProviderTests {
     // MARK: - Request
 
-    @Test("Fish Audio request always sends the exact transcribe-1-pro model header")
+    @Test("Fish Audio request always sends the exact transcribe-2-pro model header by default")
     func fishAudioRequestSendsExactModelHeader() async throws {
         let client = FishAudioFileTranscriptionClient(apiKey: "fish-key")
 
         let request = try await client.makeRequest(file: fishAudioTemporaryAudioFileURL(named: "call.wav"))
 
-        // A missing or misspelled header silently bills the retired transcribe-1 model.
-        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-1-pro")
-        #expect(request.allHTTPHeaderFields?["model"] == "transcribe-1-pro")
-        #expect(FishAudioFileTranscriptionModelID.allCases.map(\.rawValue) == ["transcribe-1-pro"])
+        // A missing or misspelled header silently bills the deprecated transcribe-1 model.
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-2-pro")
+        #expect(request.allHTTPHeaderFields?["model"] == "transcribe-2-pro")
+        #expect(FishAudioFileTranscriptionModelID.allCases.map(\.rawValue) == ["transcribe-2-pro", "transcribe-1-pro"])
         let body = try #require(request.httpBody).fishAudioUTF8String
         #expect(!body.contains("name=\"model\""))
+    }
+
+    @Test("Fish Audio sends the transcribe-1-pro model header when selected")
+    func fishAudioRequestSendsTranscribe1ProHeader() async throws {
+        let client = FishAudioFileTranscriptionClient(apiKey: "fish-key")
+
+        let request = try await client.makeRequest(
+            file: fishAudioTemporaryAudioFileURL(named: "call.wav"),
+            options: FishAudioFileTranscriptionOptions(modelID: .transcribe1Pro)
+        )
+
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-1-pro")
     }
 
     @Test("Fish Audio request carries the method, URL, auth, timeout, and default fields")
@@ -103,7 +115,7 @@ struct FishAudioProviderTests {
         let request = try await client.makeRequest(file: fishAudioTemporaryAudioFileURL(named: "call.wav"))
 
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fish-token")
-        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-1-pro")
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-2-pro")
     }
 
     @Test("Fish Audio honors an endpoint override")
@@ -136,7 +148,15 @@ struct FishAudioProviderTests {
             await #expect(throws: SpeechError.providerFailure(
                 provider: .fishAudio,
                 reason: .requestFailed)) {
-                _ = try await client.makeRequest(file: fileURL, options: FishAudioFileTranscriptionOptions(language: language))
+                _ = try await client.makeRequest(file: fileURL, options: FishAudioFileTranscriptionOptions(modelID: .transcribe1Pro, language: language))
+            }
+        }
+
+        for language in ["EN", "e", "é1", "engl", "en-", "en-US-x", "en_US", "English", "en-U"] {
+            await #expect(throws: SpeechError.providerFailure(
+                provider: .fishAudio,
+                reason: .requestFailed)) {
+                _ = try await client.makeRequest(file: fileURL, options: FishAudioFileTranscriptionOptions(modelID: .transcribe2Pro, language: language))
             }
         }
 
@@ -176,8 +196,11 @@ struct FishAudioProviderTests {
         try FishAudioValidation.validateSpeakerCount(nil, diarize: .off)
         try FishAudioValidation.validateSpeakerCount(.exact(1), diarize: .auto)
         try FishAudioValidation.validateSpeakerCount(.range(min: 2, max: 2), diarize: .on)
-        try FishAudioValidation.validateLanguage("en")
-        try FishAudioValidation.validateLanguage(nil)
+        try FishAudioValidation.validateLanguage("en", modelID: .transcribe1Pro)
+        try FishAudioValidation.validateLanguage(nil, modelID: .transcribe1Pro)
+        for language in ["en", "eng", "pt-BR", "es-419", "zh-Hant", "yue"] {
+            try FishAudioValidation.validateLanguage(language, modelID: .transcribe2Pro)
+        }
     }
 
     @Test("Fish Audio rejects AIFF and CAF files before uploading")
@@ -501,7 +524,7 @@ struct FishAudioProviderTests {
         #expect(response.transcriptText == "Hello.")
         #expect(response.words == [FishAudioTranscriptWord(text: "Hello.", start: 0, end: 0.5, speaker: "speaker:0")])
         let request = try #require(FishAudioStubURLProtocol.recordedRequest(for: endpoint))
-        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-1-pro")
+        #expect(request.value(forHTTPHeaderField: "model") == "transcribe-2-pro")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fish-key")
     }
 
@@ -544,7 +567,7 @@ struct FishAudioProviderTests {
 
         let defaults = service.resolvedFishAudioOptions(from: nil, config: config)
         #expect(defaults == FishAudioFileTranscriptionOptions(
-            modelID: .transcribe1Pro,
+            modelID: .transcribe2Pro,
             language: "en",
             timestamps: true,
             diarize: .on,
@@ -570,7 +593,8 @@ struct FishAudioProviderTests {
     func fishAudioConfigurationDefaults() {
         let config = FishAudioConfiguration(apiKey: "fish")
 
-        #expect(config.fileTranscriptionModelID == .transcribe1Pro)
+        #expect(config.fileTranscriptionModelID == .transcribe2Pro)
+        #expect(config.realtimeOptions.modelID == .transcribeStream2)
         #expect(config.timestamps == true)
         #expect(config.diarize == .auto)
         #expect(config.tagAudioEvents == true)

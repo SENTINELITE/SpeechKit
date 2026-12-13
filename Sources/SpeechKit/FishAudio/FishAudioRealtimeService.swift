@@ -218,7 +218,7 @@ public final class FishAudioRealtimeService {
         do {
             try credential.validate(provider: .fishAudio, capability: .realtime, endpoint: realtimeEndpoint ?? FishAudioRealtimeWebSocket.defaultURL, policy: credentialPolicy)
             try options.validate()
-            let task = Task { try await credential.resolved(for: .fishAudio, capability: .realtime, model: FishAudioRealtimeWebSocket.modelID, endpoint: realtimeEndpoint ?? FishAudioRealtimeWebSocket.defaultURL, policy: credentialPolicy) }
+            let task = Task { try await credential.resolved(for: .fishAudio, capability: .realtime, model: options.modelID.rawValue, endpoint: realtimeEndpoint ?? FishAudioRealtimeWebSocket.defaultURL, policy: credentialPolicy) }
             authorizationTask = task
             resolvedCredential = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
             guard isCurrentLifecycleRun(runID), !Task.isCancelled else { return }
@@ -426,7 +426,7 @@ public final class FishAudioRealtimeService {
         startsCapture: Bool
     ) -> Task<Void, Never>? {
         switch message {
-        case .sessionStarted(let sessionID, let requestID):
+        case .sessionStarted(let sessionID, let requestID, _):
             guard connectionState == .connecting else { return nil }
             connectionState = .connected(sessionID: sessionID ?? requestID ?? "")
             guard startsCapture else { return nil }

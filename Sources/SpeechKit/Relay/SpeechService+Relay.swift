@@ -178,7 +178,7 @@ extension SpeechService {
             return config
         }
         guard let relaySession else { throw SpeechFailure(.invalidEndpoint) }
-        let model = capability == .fileTranscription ? config.fileTranscriptionModelID.rawValue : "transcribe-stream-1"
+        let model = capability == .fileTranscription ? config.fileTranscriptionModelID.rawValue : config.realtimeOptions.modelID.rawValue
         let route = try await relaySession.route(provider: .fishAudio, capability: capability, model: model,
                                                   allowVendorTokens: credentialPolicy != .relayOnly)
         try Task.checkCancellation()

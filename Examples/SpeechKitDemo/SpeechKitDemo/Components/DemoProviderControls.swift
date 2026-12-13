@@ -342,7 +342,7 @@ struct RealtimeOnlyOptionsView: View {
             TextField("Terms (comma separated)", text: $configuration.fishAudioRealtimeTerms, axis: .vertical)
                 .lineLimit(2...4)
 
-            Text("Realtime is in preview. Fish Audio bills every second the session is open, including silence, so stop when you are done.")
+            Text("Fish Audio bills every second the session is open, including silence, so stop when you are done.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .apple:
