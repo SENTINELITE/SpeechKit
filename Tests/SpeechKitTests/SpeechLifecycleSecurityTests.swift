@@ -81,13 +81,22 @@ struct SpeechLifecycleSecurityTests {
         #expect(s.state() == .disconnected)
     }
 
-    @Test func facadeNilConfigurationInvalidatesPendingStart() async {
+    @Test(arguments: [false, true])
+    func facadeNilConfigurationInvalidatesPendingStart(callerSuppliedAudio: Bool) async {
         let gate = SecurityGate()
         let service = SpeechService(openAI: OpenAIConfiguration(credential: .bearer(SpeechTokenResolver { _ in
             await gate.wait()
             return "SECURITY_SENTINEL"
         }), realtimeEndpoint: URL(string: "wss://proxy.example.com/openai")))
-        let start = Task { await service.startListening(provider: .openAI) }
+        let start = Task {
+            if callerSuppliedAudio {
+                let (stream, continuation) = AsyncStream<Data>.makeStream()
+                defer { continuation.finish() }
+                await service.startListening(provider: .openAI, pcmInput: stream)
+            } else {
+                await service.startListening(provider: .openAI)
+            }
+        }
         while !(await gate.entered) { await Task.yield() }
         service.openAI = nil
         await gate.open()

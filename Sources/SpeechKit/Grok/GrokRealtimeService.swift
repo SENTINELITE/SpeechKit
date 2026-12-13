@@ -46,6 +46,8 @@ public final class GrokRealtimeService {
     }
     private var lifecycleRunID = UUID()
     private var isGracefulStopPending = false
+    private var didSendAudioDone = false
+    private var didReceiveTranscriptDone = false
     private var gracefulStopWaiter: CheckedContinuation<Void, Never>?
     private let gracefulStopTimeoutNanoseconds: UInt64 = 2_000_000_000
     private var gracefulStopTimeoutTask: Task<Void, Never>?
@@ -101,9 +103,15 @@ public final class GrokRealtimeService {
 
     /// Starts realtime microphone transcription.
     public func startListening() async {
+        await startListening(pcmInput: nil)
+    }
+
+    func startListening(pcmInput: AsyncStream<Data>?) async {
         guard !connectionState.isLifecycleActive else { return }
 
         let runID = beginLifecycleRun()
+        didSendAudioDone = false
+        didReceiveTranscriptDone = false
         defer {
             if isCurrentLifecycleRun(runID) {
                 authorizationTask = nil
@@ -155,7 +163,7 @@ public final class GrokRealtimeService {
         partialTranscriptEntry = nil
         lastError = nil
 
-        let hasPermission = await audioManager.requestPermission()
+        let hasPermission = pcmInput != nil ? true : await audioManager.requestPermission()
         guard isCurrentLifecycleRun(runID), !Task.isCancelled else { return }
         guard hasPermission else {
             connectionState = .error("Microphone permission denied")
@@ -176,17 +184,17 @@ public final class GrokRealtimeService {
                     return
                 }
                 var sendTask: Task<Void, Never>?
+                defer { sendTask?.cancel() }
 
                 for try await message in messageStream {
                     if Task.isCancelled { break }
                     guard isCurrentLifecycleRun(runID), !Task.isCancelled else { break }
 
-                    if let startedSendTask = handleMessage(message, runID: runID, startsCapture: true) {
+                    if let startedSendTask = handleMessage(message, runID: runID, startsCapture: true, pcmInput: pcmInput) {
                         sendTask = startedSendTask
                     }
                 }
 
-                sendTask?.cancel()
                 finishGracefulStopWaiter()
             } catch {
                 if !Task.isCancelled, isCurrentLifecycleRun(runID) {
@@ -214,10 +222,10 @@ public final class GrokRealtimeService {
         connectionState = .stopping
         audioManager.stopCapture()
         commitPartialTranscriptBeforeStop()
-        isGracefulStopPending = true
+        isGracefulStopPending = !didReceiveTranscriptDone
 
         do {
-            try await webSocket.sendAudioDone()
+            try await sendAudioDoneIfNeeded(runID: lifecycleRunID)
         } catch {
             finishGracefulStopWaiter()
         }
@@ -255,7 +263,8 @@ public final class GrokRealtimeService {
     private func handleMessage(
         _ message: GrokRealtimeMessage,
         runID: UUID,
-        startsCapture: Bool
+        startsCapture: Bool,
+        pcmInput: AsyncStream<Data>? = nil
     ) -> Task<Void, Never>? {
         switch message {
         case .transcriptCreated(let created):
@@ -265,10 +274,13 @@ public final class GrokRealtimeService {
             connectionState = .connected(sessionID: created.sessionID ?? "")
             guard startsCapture else { return nil }
             do {
-                let audioStream = try audioManager.startCapture()
+                let audioStream = try pcmInput ?? audioManager.startCapture()
                 connectionState = .listening
                 return Task {
                     await sendAudioChunks(audioStream, runID: runID)
+                    if pcmInput != nil, !Task.isCancelled, connectionState.isListening {
+                        try? await sendAudioDoneIfNeeded(runID: runID)
+                    }
                 }
             } catch {
                 if isCurrentLifecycleRun(runID) {
@@ -282,6 +294,7 @@ public final class GrokRealtimeService {
             handleTranscript(transcript)
 
         case .transcriptDone(let transcript):
+            didReceiveTranscriptDone = true
             commitTranscriptIfNeeded(transcript, forceUtteranceFinal: true)
             partialTranscriptText = ""
             partialTranscriptEntry = nil
@@ -398,10 +411,21 @@ public final class GrokRealtimeService {
         )
     }
 
+    private func sendAudioDoneIfNeeded(runID: UUID) async throws {
+        guard isCurrentLifecycleRun(runID), !didSendAudioDone else { return }
+        didSendAudioDone = true
+        do {
+            try await webSocket.sendAudioDone()
+        } catch {
+            if isCurrentLifecycleRun(runID) { didSendAudioDone = false }
+            throw error
+        }
+    }
+
     private func sendAudioChunks(_ stream: AsyncStream<Data>, runID: UUID) async {
         for await audioData in stream {
             if Task.isCancelled { break }
-            guard isCurrentLifecycleRun(runID) else { break }
+            guard isCurrentLifecycleRun(runID), connectionState.isListening else { break }
 
             do {
                 try await webSocket.sendAudio(audioData)

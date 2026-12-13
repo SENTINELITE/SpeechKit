@@ -92,6 +92,10 @@ public final class OpenAIRealtimeService {
 
     /// Starts realtime microphone transcription.
     public func startListening() async {
+        await startListening(pcmInput: nil)
+    }
+
+    func startListening(pcmInput: AsyncStream<Data>?) async {
         guard !connectionState.isLifecycleActive else { return }
 
         let runID = beginLifecycleRun()
@@ -136,7 +140,7 @@ public final class OpenAIRealtimeService {
         partialTranscriptText = ""
         lastError = nil
 
-        let hasPermission = await audioManager.requestPermission()
+        let hasPermission = pcmInput != nil ? true : await audioManager.requestPermission()
         guard isCurrentLifecycleRun(runID), !Task.isCancelled else { return }
         guard hasPermission else {
             connectionState = .error("Microphone permission denied")
@@ -156,7 +160,7 @@ public final class OpenAIRealtimeService {
                     await webSocket.disconnect()
                     return
                 }
-                let audioStream = try audioManager.startCapture()
+                let audioStream = try pcmInput ?? audioManager.startCapture()
                 guard isCurrentLifecycleRun(runID), !Task.isCancelled else {
                     audioManager.stopCapture()
                     await webSocket.disconnect()
@@ -164,11 +168,21 @@ public final class OpenAIRealtimeService {
                 }
                 connectionState = .listening
 
-                let sendTask = Task {
-                    await sendAudioChunks(audioStream, runID: runID)
-                }
                 let commitTask = makeCommitTask(interval: options.commitInterval, runID: runID)
                 self.commitTask = commitTask
+                let sendTask = Task {
+                    await sendAudioChunks(audioStream, runID: runID)
+                    if pcmInput != nil {
+                        commitTask?.cancel()
+                        await commitTask?.value
+                        guard !Task.isCancelled, isCurrentLifecycleRun(runID) else { return }
+                        try? await webSocket.commitInputAudioBuffer()
+                    }
+                }
+                defer {
+                    sendTask.cancel()
+                    commitTask?.cancel()
+                }
 
                 for try await message in messageStream {
                     if Task.isCancelled { break }
@@ -212,9 +226,6 @@ public final class OpenAIRealtimeService {
                         break
                     }
                 }
-
-                sendTask.cancel()
-                commitTask?.cancel()
             } catch {
                 if !Task.isCancelled, isCurrentLifecycleRun(runID) {
                     lastError = SpeechErrorBoundary.safe(error)

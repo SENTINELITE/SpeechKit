@@ -147,6 +147,10 @@ public final class ElevenLabsService {
     /// SpeechKit validates ``options`` against ``realtimeModelID`` first,
     /// because ElevenLabs closes the connection on an unsupported combination.
     public func startListening() async {
+        await startListening(pcmInput: nil)
+    }
+
+    func startListening(pcmInput: AsyncStream<Data>?) async {
         guard !connectionState.isLifecycleActive else { return }
 
         let runID = beginLifecycleRun()
@@ -203,7 +207,7 @@ public final class ElevenLabsService {
         partialTranscriptText = ""
         lastError = nil
 
-        let hasPermission = await audioManager.requestPermission()
+        let hasPermission = pcmInput != nil ? true : await audioManager.requestPermission()
         guard isCurrentLifecycleRun(runID), !Task.isCancelled else { return }
         guard hasPermission else {
             connectionState = .error("Microphone permission denied")
@@ -226,18 +230,16 @@ public final class ElevenLabsService {
                 }
 
                 var sendTask: Task<Void, Never>?
+                defer { sendTask?.cancel() }
 
                 for try await message in messageStream {
                     if Task.isCancelled { break }
                     guard isCurrentLifecycleRun(runID), !Task.isCancelled else { break }
 
-                    if let startedSendTask = handleMessage(message, runID: runID, startsCapture: true) {
+                    if let startedSendTask = handleMessage(message, runID: runID, startsCapture: true, pcmInput: pcmInput) {
                         sendTask = startedSendTask
                     }
                 }
-
-                sendTask?.cancel()
-
             } catch {
                 if !Task.isCancelled, isCurrentLifecycleRun(runID) {
                     lastError = SpeechErrorBoundary.safe(error)
@@ -318,7 +320,8 @@ public final class ElevenLabsService {
     private func handleMessage(
         _ message: ElevenLabsMessage,
         runID: UUID,
-        startsCapture: Bool
+        startsCapture: Bool,
+        pcmInput: AsyncStream<Data>? = nil
     ) -> Task<Void, Never>? {
         switch message {
         case .sessionStarted(let session):
@@ -328,10 +331,17 @@ public final class ElevenLabsService {
             connectionState = .connected(sessionID: session.sessionID)
             guard startsCapture else { return nil }
             do {
-                let audioStream = try audioManager.startCapture()
+                let audioStream = try pcmInput ?? audioManager.startCapture()
                 connectionState = .listening
                 return Task {
                     await sendAudioChunks(audioStream, runID: runID)
+                    if pcmInput != nil, !Task.isCancelled, isCurrentLifecycleRun(runID) {
+                        if options.allowsManualCommits(for: realtimeModelID) {
+                            try? await commitRealtimeSegment()
+                        } else {
+                            try? await webSocket.sendEndOfStream()
+                        }
+                    }
                 }
             } catch {
                 if isCurrentLifecycleRun(runID) {

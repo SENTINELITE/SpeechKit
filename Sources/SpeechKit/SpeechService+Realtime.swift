@@ -228,13 +228,28 @@ extension SpeechService {
 
     /// Starts realtime microphone transcription with a configured provider.
     public func startListening(provider: SpeechRealtimeProvider) async {
+        await startListening(provider: provider, audio: nil)
+    }
+
+    /// Sends caller-supplied mono PCM16 little-endian chunks without capturing a microphone.
+    /// Use 24 kHz for OpenAI, 16 kHz for ElevenLabs, and the configured rate for Grok.
+    /// Finish the stream to flush its last segment, then stop the session after the result arrives.
+    public func startListening(provider: SpeechRealtimeProvider, pcmInput: AsyncStream<Data>) async {
+        guard [.grok, .elevenLabs, .openAI].contains(provider) else {
+            fallbackConnectionState = .error("This provider does not accept caller-supplied realtime audio.")
+            return
+        }
+        await startListening(provider: provider, audio: pcmInput)
+    }
+
+    private func startListening(provider: SpeechRealtimeProvider, audio: AsyncStream<Data>?) async {
         if (pendingRealtimeProvider == provider || (provider == activeRealtimeProvider && realtimeConnectionState.isLifecycleActive)) { return }
         if pendingRealtimeProvider != nil || realtimeConnectionState.isLifecycleActive { await stopListening() }
         let generation = UUID()
         realtimeStartGeneration = generation
         activeRealtimeProvider = provider
         pendingRealtimeProvider = provider
-        let task = Task { [self] in await startRealtimeProvider(provider) }
+        let task = Task { [self] in await startRealtimeProvider(provider, audio: audio) }
         realtimeStartTask = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         if generation == realtimeStartGeneration {
@@ -243,14 +258,14 @@ extension SpeechService {
         }
     }
 
-    private func startRealtimeProvider(_ provider: SpeechRealtimeProvider) async {
+    private func startRealtimeProvider(_ provider: SpeechRealtimeProvider, audio: AsyncStream<Data>?) async {
         switch provider {
         case .elevenLabs:
-            await startElevenLabsListening()
+            await startElevenLabsListening(audio: audio)
         case .openAI:
-            await startOpenAIListening()
+            await startOpenAIListening(audio: audio)
         case .grok:
-            await startGrokListening()
+            await startGrokListening(audio: audio)
         case .meta:
             await startMetaListening()
         case .gemini:
@@ -271,7 +286,7 @@ extension SpeechService {
         }
     }
 
-    func startElevenLabsListening() async {
+    func startElevenLabsListening(audio: AsyncStream<Data>? = nil) async {
         let generation = realtimeStartGeneration
         let resolved: ElevenLabsConfiguration?
         do { resolved = try await resolvedElevenLabsConfiguration(capability: .realtime) }
@@ -294,10 +309,10 @@ extension SpeechService {
         elevenLabsRealtimeService.realtimeEndpoint = elevenLabs.realtimeEndpoint
         elevenLabsRealtimeService.realtimeModelID = elevenLabs.realtimeModelID
         elevenLabsRealtimeService.options = elevenLabs.realtimeOptions
-        await elevenLabsRealtimeService.startListening()
+        await elevenLabsRealtimeService.startListening(pcmInput: audio)
     }
 
-    func startOpenAIListening() async {
+    func startOpenAIListening(audio: AsyncStream<Data>? = nil) async {
         let generation = realtimeStartGeneration
         let resolved: OpenAIConfiguration?
         do { resolved = try await resolvedOpenAIConfiguration(capability: .realtime) }
@@ -319,10 +334,10 @@ extension SpeechService {
         openAIRealtimeService.credential = openAI.credential
         openAIRealtimeService.realtimeEndpoint = openAI.realtimeEndpoint
         openAIRealtimeService.options = resolvedOpenAIRealtimeOptions(from: openAI)
-        await openAIRealtimeService.startListening()
+        await openAIRealtimeService.startListening(pcmInput: audio)
     }
 
-    func startGrokListening() async {
+    func startGrokListening(audio: AsyncStream<Data>? = nil) async {
         let generation = realtimeStartGeneration
         let resolved: GrokConfiguration?
         do { resolved = try await resolvedGrokConfiguration(capability: .realtime) }
@@ -344,7 +359,7 @@ extension SpeechService {
         grokRealtimeService.credential = grok.credential
         grokRealtimeService.realtimeEndpoint = grok.realtimeEndpoint
         grokRealtimeService.options = grok.realtimeOptions
-        await grokRealtimeService.startListening()
+        await grokRealtimeService.startListening(pcmInput: audio)
     }
 
     func startMetaListening() async {
