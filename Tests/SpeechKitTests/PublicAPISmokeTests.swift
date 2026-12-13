@@ -125,6 +125,11 @@ struct PublicAPISmokeTests {
         ])
     }
 
+    @Test("Grok model allCases keep the deprecated grok-stt label")
+    func grokModelAllCasesIncludeDeprecatedModel() {
+        #expect(GrokModelID.allCases.map(\.rawValue) == ["grok-voice-transcribe-2.0", "grok-stt"])
+    }
+
     @Test("ElevenLabs detailed file transcription response is public")
     func elevenLabsDetailedResponseIsPublic() throws {
         let data = Data(

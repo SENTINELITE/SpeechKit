@@ -111,7 +111,7 @@ struct SpeechServiceTests {
         let service = SpeechService(grok: GrokConfiguration(apiKey: "xai"))
 
         #expect(service.grok?.credentialKind == .apiKey)
-        #expect(service.grok?.modelID == .stt)
+        #expect(service.grok?.modelID == .voiceTranscribe2)
         #expect(service.grok?.realtimeOptions.sampleRate == 16000)
         #expect(service.grok?.realtimeOptions.encoding == .pcm)
         #expect(service.grok?.realtimeOptions.interimResults == true)
@@ -572,6 +572,7 @@ struct SpeechServiceTests {
         let items = try options.queryItems()
 
         #expect(options.keyTerms == ["SpeechKit", "Kirkland"])
+        #expect(items.contains(URLQueryItem(name: "model", value: "grok-voice-transcribe-2.0")))
         #expect(items.contains(URLQueryItem(name: "language", value: "en")))
         #expect(items.contains(URLQueryItem(name: "sample_rate", value: "16000")))
         #expect(items.contains(URLQueryItem(name: "encoding", value: "pcm")))
@@ -582,6 +583,14 @@ struct SpeechServiceTests {
         #expect(items.contains(URLQueryItem(name: "diarize", value: "true")))
         #expect(items.contains(URLQueryItem(name: "filler_words", value: "true")))
         #expect(items.filter { $0.name == "keyterm" }.map(\.value) == ["SpeechKit", "Kirkland"])
+    }
+
+    @Test("Grok realtime deprecated grok-stt model streams grok-voice-transcribe-2.0")
+    @available(*, deprecated, message: "Covers the deprecated grok-stt label.")
+    func grokRealtimeDeprecatedSTTModelStreamsVoiceTranscribe2() throws {
+        let items = try GrokRealtimeOptions(modelID: .stt).queryItems()
+
+        #expect(items.filter { $0.name == "model" }.map(\.value) == ["grok-voice-transcribe-2.0"])
     }
 
     @Test("Grok realtime options reject invalid endpointing")

@@ -80,9 +80,10 @@ let text = try await speech.transcribeAudioFile(
 let speech = SpeechService(
     grok: GrokConfiguration(
         credential: .apiKey("<XAI_API_KEY>"),
+        modelID: .voiceTranscribe2,
+        language: .english,
         format: true,
-        diarize: true,
-        timestampGranularities: [.word]
+        diarize: true
     )
 )
 

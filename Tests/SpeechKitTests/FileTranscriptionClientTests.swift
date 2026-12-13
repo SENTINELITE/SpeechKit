@@ -568,9 +568,8 @@ struct FileTranscriptionClientTests {
         #expect(request.timeoutInterval == 900)
         #expect(body.contains("name=\"file\"; filename=\"sample.wav\""))
         #expect(body.contains("name=\"model\""))
-        #expect(body.contains("\r\n\r\ngrok-stt\r\n"))
-        #expect(body.contains("name=\"timestamp_granularities\""))
-        #expect(body.contains("\r\n\r\nword\r\n"))
+        #expect(body.contains("\r\n\r\ngrok-voice-transcribe-2.0\r\n"))
+        #expect(!body.contains("name=\"timestamp_granularities\""))
         #expect(body.contains("name=\"format\""))
         #expect(body.contains("\r\n\r\ntrue\r\n"))
         #expect(body.contains("name=\"language\""))
@@ -586,8 +585,9 @@ struct FileTranscriptionClientTests {
         let fileFieldIndex = try #require(body.range(of: "name=\"file\"; filename=\"sample.wav\"")?.lowerBound)
         let modelIndex = try #require(body.range(of: "name=\"model\"")?.lowerBound)
         let sampleRateIndex = try #require(body.range(of: "name=\"sample_rate\"")?.lowerBound)
-        #expect(fileFieldIndex < modelIndex)
-        #expect(fileFieldIndex < sampleRateIndex)
+        #expect(modelIndex < fileFieldIndex)
+        #expect(sampleRateIndex < fileFieldIndex)
+        #expect(body.range(of: "form-data; name=\"", options: .backwards)?.lowerBound == body.range(of: "form-data; name=\"file\"")?.lowerBound)
     }
 
     @Test("Grok multipart request includes required defaults and omits default false fields")
@@ -600,13 +600,26 @@ struct FileTranscriptionClientTests {
 
         #expect(request.timeoutInterval == 600)
         #expect(body.contains("name=\"model\""))
-        #expect(body.contains("\r\n\r\ngrok-stt\r\n"))
-        #expect(body.contains("name=\"timestamp_granularities\""))
-        #expect(body.contains("\r\n\r\nword\r\n"))
+        #expect(body.contains("\r\n\r\ngrok-voice-transcribe-2.0\r\n"))
+        #expect(!body.contains("name=\"timestamp_granularities\""))
         #expect(!body.contains("name=\"format\""))
         #expect(!body.contains("name=\"multichannel\""))
         #expect(!body.contains("name=\"diarize\""))
         #expect(body.contains("name=\"file\"; filename=\"sample.wav\""))
+    }
+
+    @Test("Grok deprecated grok-stt model sends grok-voice-transcribe-2.0")
+    @available(*, deprecated, message: "Covers the deprecated grok-stt label.")
+    func grokDeprecatedSTTModelSendsVoiceTranscribe2() throws {
+        let client = GrokFileTranscriptionClient(apiKey: "xai-key")
+        let fileURL = temporaryAudioFileURL(named: "sample.wav")
+
+        let request = try client.makeRequest(file: fileURL, options: GrokFileTranscriptionOptions(modelID: .stt))
+        let body = try #require(request.httpBody).utf8String
+
+        #expect(GrokModelID.stt.rawValue == "grok-stt")
+        #expect(body.contains("\r\n\r\ngrok-voice-transcribe-2.0\r\n"))
+        #expect(!body.contains("grok-stt"))
     }
 
     @Test("Grok accepts supported container extension")
