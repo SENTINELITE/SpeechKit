@@ -779,8 +779,8 @@ final class DemoConfiguration {
         metaLanguage = Self.optionalEnumValue(for: "metaLanguage", defaults: defaults)
         metaKeywords = ""
         metaRealtimePartialMode = Self.enumValue(for: "metaRealtimePartialMode", default: .cumulative, defaults: defaults)
-        geminiFileModel = Self.enumValue(for: "geminiFileModel", default: .transcribe35, defaults: defaults)
-        geminiRealtimeModel = Self.enumValue(for: "geminiRealtimeModel", default: .transcribeLive35, defaults: defaults)
+        geminiFileModel = Self.enumValue(for: "geminiFileModel", default: .transcribe1, defaults: defaults)
+        geminiRealtimeModel = Self.enumValue(for: "geminiRealtimeModel", default: .transcribeLive1, defaults: defaults)
         geminiLanguageCodes = defaults.string(forKey: "geminiLanguageCodes") ?? ""
         geminiCustomVocabulary = ""
         geminiMode = Self.enumValue(for: "geminiMode", default: .verbatim, defaults: defaults)

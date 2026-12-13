@@ -154,7 +154,7 @@ struct SpeechRelayContractTests {
             let route = try await session.route(provider: .openAI, capability: .realtime, model: "gpt-live-transcribe")
             #expect(route.credential.kind == .vendorToken)
         } else {
-            let route = try await session.route(provider: .gemini, capability: .fileTranscription, model: "gemini-3.5-transcribe")
+            let route = try await session.route(provider: .gemini, capability: .fileTranscription, model: "gemini-transcribe-1")
             let resolved = try await route.credential.resolved(for: .gemini, endpoint: route.endpoint)
             var request = URLRequest(url: try #require(route.filesEndpoint))
             request.httpMethod = "POST"
@@ -212,7 +212,7 @@ struct SpeechRelayContractTests {
         }
         let attester = ContractAppAttest()
         let session = SpeechRelaySession(relay: SpeechRelay(url: fixture.url), session: fixture.session(), attester: attester)
-        let route = try await session.route(provider: .gemini, capability: .fileTranscription, model: "gemini-3.5-transcribe")
+        let route = try await session.route(provider: .gemini, capability: .fileTranscription, model: "gemini-transcribe-1")
         let client = GeminiFileTranscriptionClient(credential: route.credential, endpoint: route.endpoint, filesEndpoint: route.filesEndpoint, urlSession: fixture.session())
         let audio = try securityAudioFile()
         defer { try? FileManager.default.removeItem(at: audio) }

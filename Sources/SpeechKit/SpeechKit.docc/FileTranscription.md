@@ -99,7 +99,7 @@ print(metaResponse.transcript)
 print(metaResponse.turns ?? [])
 ```
 
-Gemini returns speaker labels and word timestamps as ``GeminiWordInfo`` annotations in ``GeminiTranscriptionMode/verbatim`` mode. A custom vocabulary cannot be combined with either one.
+Gemini returns speaker labels and word timestamps as ``GeminiWordInfo`` annotations in ``GeminiTranscriptionMode/verbatim`` mode. Gemini Transcribe 1 accepts a custom vocabulary with either one; the deprecated ``GeminiFileTranscriptionModelID/transcribe35`` does not.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 
@@ -216,7 +216,7 @@ Relay normalization writes canonical PCM16 WAV with a 44-byte header and only `f
 | --- | --- | --- | --- |
 | ElevenLabs | Provider-supported audio | 5 GB | 15 hours |
 | Meta | WAV | 32 MB | 10 minutes |
-| Gemini | WAV, MP3, AIFF, AAC, OGG, Opus, FLAC, M4A, WebM | 20 MB inline, then the Files API | 1 hour, or 30 minutes with diarization or word timestamps |
+| Gemini | WAV, MP3, AIFF, AAC, OGG, Opus, FLAC, M4A, WebM | 20 MB inline, then the Files API | Transcribe 1: 8 hours, or 15 minutes with diarization. Deprecated 3.5: 1 hour, or 30 minutes with diarization or word timestamps. Relay imports stop at 60 minutes. |
 | Fish Audio | WAV, MP3, AAC, M4A, MP4, FLAC, Ogg Opus or Vorbis, WebM, MOV; not AIFF or CAF | Not published; send compressed audio | 60 minutes |
 | Mistral | Provider-supported audio; relay imports normalize unsupported local containers to FLAC or WAV | 500 MB, or 500,000,000 bytes | 60 minutes |
 

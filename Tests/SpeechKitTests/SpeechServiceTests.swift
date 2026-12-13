@@ -149,8 +149,8 @@ struct SpeechServiceTests {
         let service = SpeechService(gemini: GeminiConfiguration(apiKey: "gemini"))
 
         #expect(service.gemini?.credentialKind == .apiKey)
-        #expect(service.gemini?.fileTranscriptionModelID == .transcribe35)
-        #expect(service.gemini?.realtimeModelID == .transcribeLive35)
+        #expect(service.gemini?.fileTranscriptionModelID == .transcribe1)
+        #expect(service.gemini?.realtimeModelID == .transcribeLive1)
         #expect(service.gemini?.mode == .verbatim)
         #expect(service.gemini?.diarize == false)
         #expect(service.gemini?.uploadStrategy == .automatic)
@@ -319,7 +319,7 @@ struct SpeechServiceTests {
         let data = try JSONEncoder().encode(options.setupMessage())
         let json = String(decoding: data, as: UTF8.self)
 
-        #expect(json.contains("\"model\":\"models\\/gemini-3.5-transcribe-live\"") || json.contains("\"model\":\"models/gemini-3.5-transcribe-live\""))
+        #expect(json.contains("\"model\":\"models\\/gemini-transcribe-live-1\"") || json.contains("\"model\":\"models/gemini-transcribe-live-1\""))
         #expect(json.contains("\"responseModalities\":[\"TEXT\"]"))
         #expect(json.contains("\"languageCodes\":[\"en-US\"]"))
         #expect(json.contains("\"customVocabulary\":[\"SpeechKit\"]"))

@@ -25,7 +25,7 @@ struct GeminiFileTranscriptionTests {
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
 
         let body = try geminiJSONObject(from: #require(request.httpBody))
-        #expect(body["model"] as? String == "gemini-3.5-transcribe")
+        #expect(body["model"] as? String == "gemini-transcribe-1")
         #expect(body["background"] as? Bool == false)
 
         let input = try #require((body["input"] as? [[String: Any]])?.first)
@@ -82,7 +82,8 @@ struct GeminiFileTranscriptionTests {
         #expect(body["background"] as? Bool == true)
     }
 
-    @Test("Gemini rejects custom vocabulary combined with diarization")
+    @Test("Gemini 3.5 rejects custom vocabulary combined with diarization or word timestamps")
+    @available(*, deprecated, message: "Covers the deprecated Gemini 3.5 Transcribe model.")
     func geminiRejectsCustomVocabularyWithDiarization() async {
         let client = GeminiFileTranscriptionClient(apiKey: "gemini-key")
         let fileURL = geminiTemporaryAudioFileURL(named: "gemini-invalid-vocabulary.wav")
@@ -94,9 +95,117 @@ struct GeminiFileTranscriptionTests {
         ) {
             _ = try await client.makeRequest(
                 file: fileURL,
-                options: GeminiFileTranscriptionOptions(customVocabulary: ["SpeechKit"], diarize: true)
+                options: GeminiFileTranscriptionOptions(modelID: .transcribe35, customVocabulary: ["SpeechKit"], diarize: true)
             )
         }
+        await #expect(
+            throws: SpeechError.providerFailure(
+                provider: .gemini,
+                reason: .requestFailed)
+        ) {
+            _ = try await client.makeRequest(
+                file: fileURL,
+                options: GeminiFileTranscriptionOptions(
+                    modelID: .transcribe35,
+                    customVocabulary: ["SpeechKit"],
+                    timestampGranularities: [.word]
+                )
+            )
+        }
+    }
+
+    @Test("Gemini Transcribe 1 sends custom vocabulary with diarization and word timestamps")
+    func geminiTranscribe1AcceptsCustomVocabularyWithAnnotations() async throws {
+        let client = GeminiFileTranscriptionClient(apiKey: "gemini-key")
+        let fileURL = geminiTemporaryAudioFileURL(named: "gemini-vocabulary-annotations.wav")
+
+        let request = try await client.makeRequest(
+            file: fileURL,
+            options: GeminiFileTranscriptionOptions(
+                modelID: .transcribe1,
+                customVocabulary: ["SpeechKit"],
+                diarize: true,
+                timestampGranularities: [.word]
+            )
+        )
+
+        let body = try geminiJSONObject(from: #require(request.httpBody))
+        #expect(body["model"] as? String == "gemini-transcribe-1")
+        let generationConfig = try #require(body["generation_config"] as? [String: Any])
+        let transcriptionConfig = try #require(generationConfig["transcription_config"] as? [String: Any])
+        #expect(transcriptionConfig["custom_vocabulary"] as? [String] == ["SpeechKit"])
+        let mode = try #require(transcriptionConfig["mode"] as? [String: Any])
+        #expect(mode["diarization_mode"] as? String == "speaker")
+        #expect(mode["timestamp_granularities"] as? [String] == ["word"])
+    }
+
+    @Test("Gemini duration limits depend on the model")
+    @available(*, deprecated, message: "Covers the deprecated Gemini 3.5 Transcribe model.")
+    func geminiDurationLimitsDependOnModel() {
+        let transcribe1 = GeminiFileTranscriptionModelID.transcribe1
+        #expect(transcribe1.maxDuration(diarize: false, wordTimestamps: false) == 8 * 60 * 60)
+        #expect(transcribe1.maxDuration(diarize: false, wordTimestamps: true) == 8 * 60 * 60)
+        #expect(transcribe1.maxDuration(diarize: true, wordTimestamps: false) == 15 * 60)
+        #expect(transcribe1.maxDuration(diarize: true, wordTimestamps: true) == 15 * 60)
+
+        let transcribe35 = GeminiFileTranscriptionModelID.transcribe35
+        #expect(transcribe35.maxDuration(diarize: false, wordTimestamps: false) == 60 * 60)
+        #expect(transcribe35.maxDuration(diarize: false, wordTimestamps: true) == 30 * 60)
+        #expect(transcribe35.maxDuration(diarize: true, wordTimestamps: false) == 30 * 60)
+    }
+
+    @Test("Gemini Transcribe 1 limits diarized recordings to 15 minutes")
+    func geminiTranscribe1LimitsDiarizedRecordings() async throws {
+        let client = GeminiFileTranscriptionClient(apiKey: "gemini-key")
+        let fileURL = try geminiSilentWAVFileURL(named: "gemini-16-minutes.wav", seconds: 16 * 60)
+
+        await #expect(
+            throws: SpeechError.uploadFailed(provider: .gemini, reason: .uploadFailed)
+        ) {
+            _ = try await client.makeRequest(
+                file: fileURL,
+                options: GeminiFileTranscriptionOptions(diarize: true)
+            )
+        }
+
+        let request = try await client.makeRequest(
+            file: fileURL,
+            options: GeminiFileTranscriptionOptions(timestampGranularities: [.word])
+        )
+        #expect(request.httpBody != nil)
+    }
+
+    @Test("Deprecated Gemini 3.5 keeps its one-hour and 30-minute limits")
+    @available(*, deprecated, message: "Covers the deprecated Gemini 3.5 Transcribe model.")
+    func gemini35KeepsItsDurationLimits() async throws {
+        let client = GeminiFileTranscriptionClient(apiKey: "gemini-key")
+        let fileURL = try geminiSilentWAVFileURL(named: "gemini-31-minutes.wav", seconds: 31 * 60)
+
+        await #expect(
+            throws: SpeechError.uploadFailed(provider: .gemini, reason: .uploadFailed)
+        ) {
+            _ = try await client.makeRequest(
+                file: fileURL,
+                options: GeminiFileTranscriptionOptions(modelID: .transcribe35, timestampGranularities: [.word])
+            )
+        }
+    }
+
+    @Test("Deprecated Gemini 3.5 models still send their model strings")
+    @available(*, deprecated, message: "Covers the deprecated Gemini 3.5 Transcribe models.")
+    func deprecatedGemini35ModelsStillEncode() async throws {
+        let client = GeminiFileTranscriptionClient(apiKey: "gemini-key")
+        let fileURL = geminiTemporaryAudioFileURL(named: "gemini-35.wav")
+        let request = try await client.makeRequest(
+            file: fileURL,
+            options: GeminiFileTranscriptionOptions(modelID: .transcribe35)
+        )
+        let body = try geminiJSONObject(from: #require(request.httpBody))
+        #expect(body["model"] as? String == "gemini-3.5-transcribe")
+
+        let data = try JSONEncoder().encode(GeminiRealtimeOptions(modelID: .transcribeLive35).setupMessage())
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(json.contains("models\\/gemini-3.5-transcribe-live") || json.contains("models/gemini-3.5-transcribe-live"))
     }
 
     @Test("Gemini rejects smart mode combined with word timestamps")
@@ -797,7 +906,7 @@ struct GeminiRealtimeConfigurationTests {
         let service = SpeechService(
             gemini: GeminiConfiguration(
                 apiKey: "gemini-key",
-                realtimeModelID: .transcribeLive35,
+                realtimeModelID: .transcribeLive1,
                 realtimeOptions: GeminiRealtimeOptions(
                     languageCodes: ["en-US"],
                     mode: .smart,
@@ -807,7 +916,7 @@ struct GeminiRealtimeConfigurationTests {
         )
 
         let options = service.geminiRealtimeService.options
-        #expect(options.modelID == .transcribeLive35)
+        #expect(options.modelID == .transcribeLive1)
         #expect(options.languageCodes == ["en-US"])
         #expect(options.mode == .smart)
         #expect(options.automaticActivityDetection == false)
@@ -818,7 +927,7 @@ struct GeminiRealtimeConfigurationTests {
         let service = SpeechService()
         service.gemini = GeminiConfiguration(
             apiKey: "gemini-key",
-            realtimeModelID: .transcribeLive35,
+            realtimeModelID: .transcribeLive1,
             realtimeOptions: GeminiRealtimeOptions(customVocabulary: ["SpeechKit"])
         )
 
@@ -852,6 +961,31 @@ private func geminiTemporarySparseFileURL(named fileName: String, size: UInt64) 
     FileManager.default.createFile(atPath: url.path, contents: nil)
     let handle = try FileHandle(forWritingTo: url)
     try handle.truncate(atOffset: size)
+    try handle.close()
+    return url
+}
+
+/// Writes an 8 kHz, 8-bit, mono PCM WAV of the given length whose samples are a sparse region of zeros.
+private func geminiSilentWAVFileURL(named fileName: String, seconds: Int) throws -> URL {
+    let url = uniqueTemporaryDirectory().appendingPathComponent(fileName)
+    let sampleRate: UInt32 = 8_000
+    let dataSize = UInt32(seconds) * sampleRate
+    func le32(_ value: UInt32) -> [UInt8] {
+        withUnsafeBytes(of: value.littleEndian) { Array($0) }
+    }
+    var header: [UInt8] = Array("RIFF".utf8)
+    header.append(contentsOf: le32(36 + dataSize))
+    header.append(contentsOf: Array("WAVEfmt ".utf8))
+    header.append(contentsOf: le32(16))
+    header.append(contentsOf: [0x01, 0x00, 0x01, 0x00])
+    header.append(contentsOf: le32(sampleRate))
+    header.append(contentsOf: le32(sampleRate))
+    header.append(contentsOf: [0x01, 0x00, 0x08, 0x00])
+    header.append(contentsOf: Array("data".utf8))
+    header.append(contentsOf: le32(dataSize))
+    FileManager.default.createFile(atPath: url.path, contents: Data(header))
+    let handle = try FileHandle(forWritingTo: url)
+    try handle.truncate(atOffset: UInt64(header.count) + UInt64(dataSize))
     try handle.close()
     return url
 }

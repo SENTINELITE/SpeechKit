@@ -25,13 +25,13 @@ public struct GeminiRealtimeOptions: Sendable, Equatable {
 
     /// The microphone capture sample rate, in hertz.
     ///
-    /// Gemini Live only accepts 16 kHz mono 16-bit little-endian PCM audio, so
-    /// this value is fixed.
+    /// SpeechKit streams 16 kHz mono 16-bit little-endian PCM audio to Gemini
+    /// Live, so this value is fixed.
     public var sampleRate: Int { 16000 }
 
     /// Creates Gemini Live realtime session options.
     public init(
-        modelID: GeminiRealtimeModelID = .transcribeLive35,
+        modelID: GeminiRealtimeModelID = .transcribeLive1,
         languageCodes: [String] = [],
         customVocabulary: [String] = [],
         mode: GeminiTranscriptionMode = .verbatim,

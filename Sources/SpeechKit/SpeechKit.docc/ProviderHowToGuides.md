@@ -151,7 +151,7 @@ print(response.turns ?? [])
 
 ### Gemini Files
 
-Gemini accepts up to one hour of audio, or 30 minutes when diarization or word timestamps are on.
+Gemini Transcribe 1, the default, accepts up to 8 hours of audio, including word timestamps, or 15 minutes with diarization. The deprecated Gemini 3.5 Transcribe accepts one hour, or 30 minutes with diarization or word timestamps. Use ``GeminiProcessingMode/background(pollInterval:)`` for recordings over an hour.
 
 Privacy: this example prints transcript content or error details. Use synthetic or explicitly consented data only; omit these prints from production logs.
 
@@ -171,7 +171,7 @@ print(response.text)
 print(response.words)
 ```
 
-Gemini rejects a custom vocabulary combined with diarization or word timestamps. For long recordings, poll a background interaction instead of waiting on one request.
+Gemini Transcribe 1 accepts a custom vocabulary together with diarization and word timestamps; the deprecated 3.5 model rejects that combination. For long recordings, poll a background interaction instead of waiting on one request.
 
 ```swift
 let response = try await speech.transcribeGeminiAudioFile(
