@@ -455,7 +455,7 @@ struct FishAudioRealtimeMessageTests {
         #expect(FishAudioRealtimeError.sessionClosed(code: 4400).errorDescription
             == "Fish Audio rejected the session configuration or audio (close 4400)")
         #expect(FishAudioRealtimeError.sessionClosed(code: 4408).errorDescription == "Fish Audio closed the idle session (close 4408)")
-        #expect(FishAudioRealtimeError.sessionClosed(code: 4413).errorDescription == "The session reached Fish Audio's 60-minute limit (close 4413)")
+        #expect(FishAudioRealtimeError.sessionClosed(code: 4413).errorDescription == "The session reached Fish Audio's 3-hour limit (close 4413)")
         #expect(FishAudioRealtimeError.sessionClosed(code: 4500).isRetryable)
         #expect(FishAudioRealtimeError.sessionClosed(code: 1009).errorDescription == "An audio message exceeded Fish Audio's 1 MiB frame limit (close 1009)")
         #expect(FishAudioRealtimeError.serverRestarting.isRetryable)
