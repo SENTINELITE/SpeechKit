@@ -263,8 +263,7 @@ actor SpeechRelaySession: SpeechRedactedDiagnostics {
     }
 
     static func supportsVendorToken(_ provider: SpeechFileTranscriptionProvider, _ capability: SpeechCapability, model: String) -> Bool {
-        provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini].contains(provider)) ||
-            (provider == .mistral && capability == .realtime && model == "voxtral-mini-transcribe-realtime-2602")
+        provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini].contains(provider))
     }
 
     static func vendorEndpoint(_ provider: SpeechFileTranscriptionProvider, _ capability: SpeechCapability) throws -> URL {
@@ -274,7 +273,6 @@ actor SpeechRelaySession: SpeechRedactedDiagnostics {
         case (.elevenLabs, .realtime): endpoint = ElevenLabsWebSocket.defaultURL
         case (.openAI, .realtime): endpoint = OpenAIRealtimeWebSocket.defaultURL
         case (.gemini, .realtime): endpoint = GeminiLiveWebSocket.defaultURL
-        case (.mistral, .realtime): endpoint = MistralRealtimeWebSocket.defaultURL
         default: throw SpeechFailure(.unsupportedAuthentication)
         }
         guard let endpoint else { throw SpeechFailure(.invalidEndpoint) }

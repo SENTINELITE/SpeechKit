@@ -100,12 +100,26 @@ struct SpeechCredentialTests {
         let openAI = try OpenAIRealtimeWebSocket.makeConnectRequest(credential: .token("sentinel"), options: OpenAIRealtimeSessionOptions())
         #expect(openAI.url?.query == "intent=transcription")
         #expect(openAI.value(forHTTPHeaderField: "Authorization") == "Bearer sentinel")
-        let mistral = try MistralRealtimeWebSocket.makeConnectRequest(credential: .token("rt_sentinel"), options: MistralRealtimeOptions(modelID: .voxtralMiniTranscribeRealtime2602))
-        #expect(mistral.value(forHTTPHeaderField: "Authorization") == nil)
-        #expect(mistral.value(forHTTPHeaderField: "Sec-WebSocket-Protocol") == "realtime, rt_sentinel")
-        #expect(throws: SpeechFailure(.unsupportedAuthentication)) {
-            try MistralRealtimeWebSocket.makeConnectRequest(credential: .token("rt_sentinel"), options: MistralRealtimeOptions())
+        for modelID in MistralRealtimeModelID.allCases {
+            #expect(throws: SpeechFailure(.unsupportedAuthentication)) {
+                try MistralRealtimeWebSocket.makeConnectRequest(credential: .token("rt_sentinel"), options: MistralRealtimeOptions(modelID: modelID))
+            }
         }
+    }
+
+    @Test func mistralRealtimeRejectsNativeTokensBeforeResolution() async throws {
+        let credential = SpeechCredential.vendorToken(SpeechTokenResolver { _ in
+            Issue.record("Mistral native tokens must not be resolved")
+            return "sentinel"
+        })
+        for model in ["voxtral-mini-transcribe-realtime-2602", "voxtral-mini-transcribe-realtime-3"] {
+            await #expect(throws: SpeechFailure(.unsupportedAuthentication)) {
+                try await credential.resolved(for: .mistral, capability: .realtime, model: model,
+                                              endpoint: URL(string: "wss://api.mistral.ai/v1/audio/transcriptions/realtime"))
+            }
+            #expect(!SpeechRelaySession.supportsVendorToken(.mistral, .realtime, model: model))
+        }
+        #expect(MistralRealtimeModelID(rawValue: "voxtral-mini-transcribe-realtime-2602") == nil)
     }
 
     @Test func customSocketQueryItemsSurviveAuthAndIntentPlacement() throws {

@@ -20,15 +20,15 @@ actor MistralRealtimeWebSocket {
 
     /// Builds the WebSocket handshake request for a realtime session.
     ///
-    /// Mistral takes the model as a query parameter. API keys use Bearer;
-    /// supported native tokens use the `realtime, <token>` subprotocol.
+    /// Mistral takes the model as a query parameter. API keys and proxy tokens use Bearer.
+    /// Native Mistral tokens are rejected because no supported model accepts them.
     nonisolated static func makeConnectRequest(
         credential: SpeechResolvedCredential,
         options: MistralRealtimeOptions,
         endpoint: URL? = nil
     ) throws -> URLRequest {
         try options.validate()
-        if credential.kind == .vendorToken && options.modelID != .voxtralMiniTranscribeRealtime2602 { throw SpeechFailure(.unsupportedAuthentication) }
+        if credential.kind == .vendorToken { throw SpeechFailure(.unsupportedAuthentication) }
         try SpeechEndpointPolicy.validate(endpoint ?? defaultURL, websocket: true)
         try SpeechResolvedCredential.validateSecret(credential.secret)
         guard !credential.isEmpty else {

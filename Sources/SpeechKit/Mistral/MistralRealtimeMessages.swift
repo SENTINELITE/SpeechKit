@@ -3,7 +3,6 @@ import Foundation
 /// Mistral Voxtral realtime transcription model identifiers supported by SpeechKit.
 public enum MistralRealtimeModelID: String, Sendable, CaseIterable {
     /// Voxtral Mini Transcribe Realtime 3.
-    case voxtralMiniTranscribeRealtime2602 = "voxtral-mini-transcribe-realtime-2602"
     case voxtralMiniTranscribeRealtime3 = "voxtral-mini-transcribe-realtime-3"
 }
 

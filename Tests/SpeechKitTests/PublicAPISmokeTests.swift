@@ -135,6 +135,7 @@ struct PublicAPISmokeTests {
             "avalon-2",
             "avalon-v1.5",
         ])
+        #expect(MistralRealtimeModelID.allCases.map(\.rawValue) == ["voxtral-mini-transcribe-realtime-3"])
     }
 
     @Test("Grok model allCases keep the deprecated grok-stt label")

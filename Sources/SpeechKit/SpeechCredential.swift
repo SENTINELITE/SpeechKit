@@ -138,7 +138,7 @@ public struct SpeechCredential: Sendable, Equatable {
                   endpoint.path.hasPrefix("/speechkit/v1/") else { throw SpeechFailure(.invalidEndpoint) }
         }
         if kind == .vendorToken {
-            guard provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini, .mistral].contains(provider)) else {
+            guard provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini].contains(provider)) else {
                 throw SpeechFailure(.unsupportedAuthentication)
             }
         }
@@ -155,9 +155,6 @@ public struct SpeechCredential: Sendable, Equatable {
         try validate(provider: provider, capability: capability, endpoint: endpoint, policy: policy)
         for destination in destinations {
             try validate(provider: provider, capability: capability, endpoint: destination, policy: policy)
-        }
-        if kind == .vendorToken && provider == .mistral && model != "voxtral-mini-transcribe-realtime-2602" {
-            throw SpeechFailure(.unsupportedAuthentication)
         }
         let context = SpeechTokenContext(provider: provider, capability: capability, model: model,
                                          operationID: operationID, attempt: attempt, authMode: kind,
@@ -217,7 +214,7 @@ struct SpeechResolvedCredential: Sendable, Equatable {
         try Self.validateSecret(secret)
         // Builders are also callable with already-resolved credentials in tests.
         if kind == .vendorToken {
-            guard provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini, .mistral].contains(provider)) else {
+            guard provider == .elevenLabs || (capability == .realtime && [.openAI, .gemini].contains(provider)) else {
                 throw SpeechFailure(.unsupportedAuthentication)
             }
         }
@@ -233,11 +230,6 @@ struct SpeechResolvedCredential: Sendable, Equatable {
             request.setValue(secret, forHTTPHeaderField: "x-goog-api-key")
         } else if kind == .vendorToken && provider == .gemini {
             request.setValue("Token \(secret)", forHTTPHeaderField: "Authorization")
-        } else if kind == .vendorToken && provider == .mistral {
-            guard secret.utf8.allSatisfy({ $0 > 32 && $0 < 127 && !"()<>@,;:\\\"/[]?={}".utf8.contains($0) }) else {
-                throw SpeechFailure(.invalidCredential)
-            }
-            request.setValue("realtime, \(secret)", forHTTPHeaderField: "Sec-WebSocket-Protocol")
         } else if provider != .meta || capability != .realtime || kind == .relay || kind == .bearer {
             request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
         }
