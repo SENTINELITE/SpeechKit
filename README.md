@@ -438,6 +438,16 @@ await speech.startListening(provider: .elevenLabs)
 
 With diarization on, each committed segment resolves into one entry per run of the same speaker, labeled `speaker_0`, `speaker_1`, and so on. Later speaker merges rewrite earlier labels in place while entry ids stay stable. `realtimeTurnProbability` reports the model's turn-end confidence on every partial. `ElevenLabsRealtimeOptions` also covers the commit strategy (`manual`, `vad`, `turnPrediction`, or the model-aware `automatic`), VAD tuning, language hints with multilingual mode, a session `keytermLibrary`, `previousText` context, `noVerbatim`, and entity detection — all validated before the socket opens.
 
+Realtime keyterms accept up to 100 terms and 1,000 characters in total. To change them mid-session without reconnecting, call `updateRealtimeKeyterms(_:)` on an `ElevenLabsService` you drive directly; pass `[]` to clear the list. The new list applies from the next commit, and `keytermUpdateResult` reports whether ElevenLabs accepted or rejected it. A rejection keeps the previous list and the session open.
+
+```swift
+let elevenLabs = ElevenLabsService(credential: .apiKey("<ELEVENLABS_API_KEY>"))
+await elevenLabs.startListening()
+
+try await elevenLabs.updateRealtimeKeyterms(["SpeechKit", "Scribe"])
+// Later: elevenLabs.keytermUpdateResult == .accepted(keytermCount: 2)
+```
+
 ### Realtime: OpenAI
 
 OpenAI defaults to `gpt-live-transcribe` for low-latency microphone transcription. Use `gpt-transcribe` for committed Realtime turns when detected languages are required. Both models accept a prompt, keyword hints, and multiple expected input languages.

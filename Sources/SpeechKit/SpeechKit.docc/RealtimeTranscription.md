@@ -122,6 +122,8 @@ ElevenLabs defaults to ``ElevenLabsModelID/scribeV3Live``, whose ``ElevenLabsRea
 
 With ``ElevenLabsRealtimeOptions/diarize`` (Scribe v3 Live only), a commit lands as one entry immediately and the server's diarized result then replaces it with one entry per run of the same speaker, carrying `speaker_0`-style labels on the entry and its ``SpeechTranscriptEntry/words``. Later speaker merges rewrite earlier labels in place — an entry's ``SpeechTranscriptEntry/speaker`` can change after it was emitted, while its ``SpeechTranscriptEntry/id`` stays stable, so SwiftUI keeps row identity. Entries split from one segment share a `segment:N` ``SpeechTranscriptEntry/sourceID``. ``ElevenLabsRealtimeOptions/multilingual`` follows mid-sentence language switches, ``ElevenLabsRealtimeOptions/keytermLibrary`` sends the session's term list in the first audio message, ``ElevenLabsRealtimeOptions/previousText`` passes transcript context the same way, and ``ElevenLabsRealtimeOptions/entityDetection`` delivers ``ElevenLabsEntity`` spans through ``ElevenLabsService/entityDetections``. All four, plus diarization, are rejected with ``SpeechError/providerFailure(provider:reason:)`` on `scribe_v2_realtime`.
 
+``ElevenLabsRealtimeOptions/keyterms`` takes up to 100 terms and 1,000 characters in total on both realtime models, with no separate per-term length limit. To change them during a session without reconnecting, call ``ElevenLabsService/updateRealtimeKeyterms(_:)`` on the service with the full replacement list, or `[]` to clear it. The list applies from the next commit: audio already waiting to be committed keeps the previous list, so with ``ElevenLabsCommitStrategy/manual`` send the update right after ``ElevenLabsService/commitRealtimeSegment()``, and with VAD or turn prediction an update sent during a pause applies after the next committed utterance. ElevenLabs answers through ``ElevenLabsService/keytermUpdateResult``: ``ElevenLabsKeytermUpdateResult/accepted(keytermCount:)``, or ``ElevenLabsKeytermUpdateResult/rejected(_:)`` with an ``ElevenLabsKeytermUpdateRejection``. A rejection is not a session error; the previous list stays in effect and the session stays open. The update does not change ``ElevenLabsService/options``, so set ``ElevenLabsRealtimeOptions/keyterms`` as well to keep the list for the next session. Keyterm prompting is billed only while a non-empty list is in effect. A relay must forward the `update_keyterms` client message for this to work through it.
+
 Meta streams raw PCM and accepts 24 kHz or 16 kHz mono audio only, so ``MetaRealtimeOptions`` rejects ``MetaAudioEncoding/wav``. Use ``MetaPartialMode/cumulative`` when each partial event should carry the full turn text, and ``MetaPartialMode/delta`` when you only want the new words.
 
 Gemini Live streams 16 kHz mono PCM, limits a session to 10 minutes, and returns neither speaker labels nor word timestamps. Use <doc:FileTranscription> with ``GeminiConfiguration/diarize`` or ``GeminiTimestampGranularity/word`` when you need either one.
@@ -183,6 +185,10 @@ await speech.clearCredentials()
 - ``ElevenLabsRealtimeOptions``
 - ``ElevenLabsCommitStrategy``
 - ``ElevenLabsService/commitRealtimeSegment()``
+- ``ElevenLabsService/updateRealtimeKeyterms(_:)``
+- ``ElevenLabsService/keytermUpdateResult``
+- ``ElevenLabsKeytermUpdateResult``
+- ``ElevenLabsKeytermUpdateRejection``
 - ``SpeechService/realtimeTurnProbability``
 - ``GrokRealtimeService``
 - ``OpenAIRealtimeService``

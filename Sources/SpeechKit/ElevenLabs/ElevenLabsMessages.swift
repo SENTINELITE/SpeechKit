@@ -85,6 +85,56 @@ struct EndOfStreamMessage: Encodable, Sendable {
     let message_type = "end_of_stream"
 }
 
+/// Replaces the open session's keyterms. An empty list clears them.
+struct UpdateKeytermsMessage: Encodable, Sendable {
+    let message_type = "update_keyterms"
+    let keyterms: [String]
+}
+
+// MARK: - Keyterm updates
+
+/// ElevenLabs' answer to a realtime keyterm update.
+public enum ElevenLabsKeytermUpdateResult: Sendable, Equatable {
+    /// ElevenLabs accepted the list. It applies from the next commit.
+    case accepted(keytermCount: Int)
+    /// ElevenLabs refused the list and kept the previous one. The session stays open.
+    case rejected(ElevenLabsKeytermUpdateRejection)
+}
+
+/// Why ElevenLabs refused a realtime keyterm update.
+public enum ElevenLabsKeytermUpdateRejection: Sendable, Equatable {
+    /// The list holds more terms than ElevenLabs allows (`too_many_terms`).
+    case tooManyTerms
+    /// The list holds more characters in total than ElevenLabs allows (`too_many_characters`).
+    case tooManyCharacters
+    /// A term cannot be used (`invalid_keyterm`).
+    case invalidKeyterm
+    /// A reason this version of SpeechKit does not recognize, as ElevenLabs' machine-readable code.
+    ///
+    /// Holds only the bounded `reason` code, never the vendor's free-text `detail`.
+    case other(String)
+
+    init(reason: String) {
+        switch reason {
+        case "too_many_terms":
+            self = .tooManyTerms
+        case "too_many_characters":
+            self = .tooManyCharacters
+        case "invalid_keyterm":
+            self = .invalidKeyterm
+        default:
+            self = .other(Self.boundedCode(reason))
+        }
+    }
+
+    /// Keeps an unknown reason to a short machine-readable token.
+    private static func boundedCode(_ reason: String) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789_")
+        let code = String(reason.lowercased().filter { allowed.contains($0) }.prefix(64))
+        return code.isEmpty ? "unknown" : code
+    }
+}
+
 // MARK: - Incoming Messages
 
 enum ElevenLabsMessage: Decodable, Sendable {
@@ -95,6 +145,8 @@ enum ElevenLabsMessage: Decodable, Sendable {
     case diarizedTranscript(DiarizedTranscript)
     case speakersMerged(SpeakersMerged)
     case committedTranscriptEntities(CommittedTranscriptEntities)
+    case keytermsUpdated(KeytermsUpdated)
+    case keytermsUpdateRejected(KeytermsUpdateRejected)
     case warning(ElevenLabsServerNotice)
     case serverError(ElevenLabsServerError)
     case unknown(String)
@@ -132,6 +184,10 @@ enum ElevenLabsMessage: Decodable, Sendable {
             self = .speakersMerged(try singleValueContainer.decode(SpeakersMerged.self))
         case "committed_transcript_entities":
             self = .committedTranscriptEntities(try singleValueContainer.decode(CommittedTranscriptEntities.self))
+        case "keyterms_updated":
+            self = .keytermsUpdated(try singleValueContainer.decode(KeytermsUpdated.self))
+        case "keyterms_update_rejected":
+            self = .keytermsUpdateRejected(try singleValueContainer.decode(KeytermsUpdateRejected.self))
         case "warning":
             self = .warning(try singleValueContainer.decode(ElevenLabsServerNotice.self))
         default:
@@ -256,6 +312,26 @@ struct CommittedTranscriptEntities: Decodable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case segmentIndex = "segment_index"
         case entities
+    }
+}
+
+/// The server accepted an `update_keyterms` list.
+struct KeytermsUpdated: Decodable, Sendable {
+    let keytermCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case keytermCount = "keyterm_count"
+    }
+}
+
+/// The server refused an `update_keyterms` list and kept the previous one.
+///
+/// The vendor's free-text `detail` is not decoded, so it never reaches public state.
+struct KeytermsUpdateRejected: Decodable, Sendable {
+    let reason: String
+
+    private enum CodingKeys: String, CodingKey {
+        case reason
     }
 }
 
