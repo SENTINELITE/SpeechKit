@@ -674,7 +674,7 @@ Privacy: this example prints transcript content or error details. Use synthetic 
 let speech = SpeechService(
     aqua: AquaConfiguration(
         credential: .apiKey("<AQUA_API_KEY>"),
-        modelID: .avalonV15,
+        modelID: .avalon2,
         language: .english
     )
 )
@@ -682,6 +682,9 @@ let speech = SpeechService(
 let response = try await speech.transcribeAquaAudioFile(file: audioFileURL)
 print(response.text)
 ```
+
+The default model is `.avalon2`. Aqua documents `avalon-v1.5` as a deprecated name for
+`avalon-2`, so `.avalonV15` still works but is deprecated. [Aqua API reference](https://aquavoice.com/docs/api)
 
 ### File: Cohere
 
@@ -691,7 +694,7 @@ Cohere file transcription keeps its own model, language, and temperature default
 let speech = SpeechService(
     cohere: CohereConfiguration(
         credential: .apiKey("<COHERE_API_KEY>"),
-        modelID: .transcribe032026,
+        modelID: .transcribe2Nano,
         language: .english,
         temperature: 0.2
     )
@@ -704,7 +707,8 @@ let text = try await speech.transcribeAudioFile(
 ```
 
 Cohere's hosted Transcribe 2 and Transcribe 2 Nano models use `.transcribe2` and
-`.transcribe2Nano`. The default remains `.transcribe032026`. [Cohere release notes](https://docs.cohere.com/changelog/transcribe-2)
+`.transcribe2Nano`. The default is `.transcribe2Nano`; pass `.transcribe032026` to keep the
+first-generation model. [Cohere release notes](https://docs.cohere.com/changelog/transcribe-2)
 
 ### File: Grok
 
