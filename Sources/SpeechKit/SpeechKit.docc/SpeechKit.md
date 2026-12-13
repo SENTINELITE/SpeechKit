@@ -28,7 +28,7 @@ struct DemoApp: App {
 }
 ```
 
-The relay template is a self-hosted sibling repository, [speechkit-relay](https://github.com/SENTINELITE/speechkit-relay), not yet published. App Attest is the default and fails closed on unsupported devices. Configure the entitlement and deploy/review your relay before using this URL. For BYOK, native tokens, and existing login providers, see <doc:ShippingInProduction>. For source changes from 2.x, see <doc:MigratingTo3>.
+The relay template is a self-hosted sibling repository, [speechkit-relay](https://github.com/SENTINELITE/speechkit-relay), not yet published. App Attest is the default and fails closed on unsupported devices. Configure the entitlement and deploy/review your relay before using this URL. For BYOK, native tokens, and existing login providers, see <doc:ShippingInProduction>. For source changes from 3.x, see <doc:MigratingTo4>; from 2.x, see <doc:MigratingTo3>.
 
 ## Topics
 
@@ -36,6 +36,7 @@ The relay template is a self-hosted sibling repository, [speechkit-relay](https:
 
 - <doc:GettingStarted>
 - <doc:ShippingInProduction>
+- <doc:MigratingTo4>
 - <doc:MigratingTo3>
 - <doc:ProviderHowToGuides>
 - <doc:AppleLocalSpeech>

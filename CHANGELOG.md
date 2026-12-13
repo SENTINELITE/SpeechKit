@@ -6,6 +6,69 @@ SpeechKit follows semantic versioning. Source-breaking changes ship in a new maj
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-12
+
+SpeechKit 4.0 moves every provider to its current models. It is a major release because it removes the Mistral `voxtral-mini-transcribe-realtime-2602` model and Mistral realtime native tokens. New public enum cases also break exhaustive switches. See "Migrating from 3.x" below.
+
+### Breaking
+
+- Removed `MistralRealtimeModelID.voxtralMiniTranscribeRealtime2602` (`voxtral-mini-transcribe-realtime-2602`). Mistral deprecated it on October 31, 2026 and retires it on April 30, 2027. Use `.voxtralMiniTranscribeRealtime3`.
+- Mistral realtime no longer accepts native tokens. Mistral's documented native-token contract covered only the 2602 model, and token support for Voxtral 3 is unverified. `.vendorToken` for Mistral realtime now fails with `unsupportedAuthentication` before the resolver runs. Use `SpeechRelay` or an API key. Relay `.vendorTokensWhenAvailable` proxies Mistral realtime with no code change.
+- New public enum cases break exhaustive switches over these types:
+  - `FishAudioRealtimeError.modelMismatch(requested:served:)`
+  - `FishAudioFileTranscriptionModelID.transcribe2Pro`
+  - `GrokModelID.voiceTranscribe2`
+  - `GeminiFileTranscriptionModelID.transcribe1` and `GeminiRealtimeModelID.transcribeLive1`
+  - `AquaModelID.avalon2`
+  - `CohereModelID.transcribe2` and `CohereModelID.transcribe2Nano`
+- Default models changed, so requests that don't name a model now use, and bill, a different model:
+  - Aqua: `avalon-2` (was `avalon-v1.5`).
+  - Cohere: `cohere-transcribe-2.0-nano` (was `cohere-transcribe-03-2026`).
+  - Fish Audio: `transcribe-2-pro` for files and `transcribe-stream-2` for realtime (were `transcribe-1-pro` and `transcribe-stream-1`).
+  - Gemini: `gemini-transcribe-1` for files and `gemini-transcribe-live-1` for realtime (were the 3.5 models).
+  - Grok: `grok-voice-transcribe-2.0` for files and realtime (was `grok-stt`).
+
+### Added
+
+- Cohere hosted Transcribe 2 (`CohereModelID.transcribe2`, `cohere-transcribe-2.0`) and Transcribe 2 Nano (`.transcribe2Nano`, `cohere-transcribe-2.0-nano`). Pass `.transcribe032026` to keep the first-generation model.
+- `AquaModelID.avalon2` (`avalon-2`).
+- Gemini Transcribe 1 (`gemini-transcribe-1`) and Gemini Transcribe Live 1 (`gemini-transcribe-live-1`).
+- `FishAudioFileTranscriptionModelID.transcribe2Pro`, `FishAudioRealtimeModelID` (`transcribeStream2`, `transcribeStream1`), and `FishAudioRealtimeOptions.modelID`.
+- `FishAudioRealtimeError.modelMismatch(requested:served:)`. SpeechKit ends a realtime session before capture starts when Fish Audio serves a different model than requested.
+- `GrokModelID.voiceTranscribe2` (`grok-voice-transcribe-2.0`) and `GrokRealtimeOptions.modelID`.
+- `ElevenLabsService.updateRealtimeKeyterms(_:)` replaces an open realtime session's keyterms without reconnecting. `ElevenLabsService.keytermUpdateResult` reports ElevenLabs' answer as `ElevenLabsKeytermUpdateResult` / `ElevenLabsKeytermUpdateRejection`.
+- `SpeechService.startListening(provider:pcmInput:)` streams caller-supplied mono PCM16 audio to OpenAI, ElevenLabs, or Grok realtime without capturing the microphone.
+
+### Changed
+
+- Gemini file limits now depend on the model. Transcribe 1 accepts up to 8 hours (15 minutes with diarization) and allows custom vocabulary with diarization and word timestamps. 3.5 keeps its 1 hour / 30 minute limits and its vocabulary restriction.
+- With Transcribe 2 Pro, the Fish Audio `language` hint accepts ISO 639-3 codes and locales such as `pt-BR`.
+- Grok realtime sessions now send `model`. Grok file uploads place the audio file as the last multipart field, as xAI requires, and no longer send the undocumented `timestamp_granularities` field (word timestamps are always returned).
+- ElevenLabs realtime keyterms follow ElevenLabs' current limits: 100 terms and 1,000 characters in total, with no per-term length or word limit (previously 50 terms of up to 20 characters and 5 words).
+- Relay operators now see the model labels `grok-voice-transcribe-2.0` for Grok and the configured Fish Audio realtime model instead of fixed literals.
+- Docs: Fish Audio realtime sessions last up to 3 hours, and the stream models are no longer described as preview.
+
+### Deprecated
+
+- `AquaModelID.avalonV15`. Aqua serves it as an alias of `avalon-2`.
+- `GeminiFileTranscriptionModelID.transcribe35` and `GeminiRealtimeModelID.transcribeLive35`. Google has announced no shutdown date, and both still work.
+- `GrokModelID.stt` (`grok-stt`), which xAI never documented. It now sends `grok-voice-transcribe-2.0`. Use `.voiceTranscribe2`.
+- `ElevenLabsModelID.scribeV1` stays deprecated with a corrected message: since November 30, 2026, ElevenLabs routes `scribe_v1` requests to `scribe_v3` at Scribe v3 pricing. Use `.scribeV3`.
+- Vendor shutdowns to plan for:
+  - Mistral retires `voxtral-mini-transcribe-realtime-2602` on April 30, 2027. SpeechKit 4.0 already removes it.
+  - OpenAI shuts down `gpt-realtime` on January 20, 2027. SpeechKit opens transcription sessions with `intent=transcription` and does not send this ID.
+  - OpenAI shuts down `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, and `gpt-4o-transcribe-diarize` on February 26, 2027. Use `gpt-live-transcribe` or `gpt-transcribe`.
+
+### Migrating from 3.x
+
+1. Replace `.voxtralMiniTranscribeRealtime2602` with `.voxtralMiniTranscribeRealtime3`, and remove its arm from exhaustive switches.
+2. If you pass `.vendorToken` for Mistral realtime, switch to `SpeechRelay` or an API key held by your own proxy. Relay users on `.vendorTokensWhenAvailable` need no change.
+3. Add the new cases listed under Breaking to exhaustive switches, or add a `default` arm.
+4. Pin a model explicitly if you need to keep billing or output on the previous default, for example `modelID: .transcribe1Pro` for Fish Audio files or `.transcribe032026` for Cohere.
+5. Replace deprecated model IDs (`.avalonV15`, `.transcribe35`, `.transcribeLive35`, `.stt`, `.scribeV1`) to clear warnings, which matter if you build with warnings as errors.
+
+See [Migrating to 4.0](Sources/SpeechKit/SpeechKit.docc/MigratingTo4.md).
+
 ## [3.1.0] - 2026-11-29
 
 ### Added

@@ -3,7 +3,7 @@
 [![CI](https://github.com/SENTINELITE/SpeechKit/actions/workflows/ci.yml/badge.svg)](https://github.com/SENTINELITE/SpeechKit/actions/workflows/ci.yml)
 ![Swift](https://img.shields.io/badge/Swift-6.2-orange.svg)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%2018%20%7C%20macOS%2015%20%7C%20watchOS%2011%20%7C%20visionOS%202-lightgrey.svg)
-![Status](https://img.shields.io/badge/status-3.1.0-blue.svg)
+![Status](https://img.shields.io/badge/status-4.0.0-blue.svg)
 
 SpeechKit is a Swift package for adding speech-to-text to Swift and SwiftUI apps with a small async/await API.
 
@@ -28,7 +28,7 @@ It supports two workflows:
 
 ## Status
 
-SpeechKit `3.1.0` is the current release. It adds on-device Apple Speech transcription for audio captured by your app. The 3.x line also includes Mistral and Fish Audio, opaque credentials, explicit auth modes, and the relay client. See [the changelog](CHANGELOG.md) for release notes and migration steps.
+SpeechKit `4.0.0` is the current release. It moves every provider to its current models, removes the retiring Mistral realtime 2602 model, and adds ElevenLabs mid-session keyterm updates and caller-supplied realtime audio. See [the changelog](CHANGELOG.md) for release notes and migration steps.
 
 ## Sponsor the project
 > <img width="1500" height="500" alt="SpeechKit" src="https://github.com/user-attachments/assets/3f3b68e7-37fb-46c7-a139-2b513b2e184c" />
@@ -69,12 +69,12 @@ Add SpeechKit as a Swift Package dependency in Xcode:
 1. Open your app project.
 2. Select `File > Add Package Dependencies...`.
 3. Enter `https://github.com/SENTINELITE/SpeechKit.git`.
-4. Select version `3.1.0` or later within the 3.x line, then add the `SpeechKit` library to your app target.
+4. Select version `4.0.0` or later within the 4.x line, then add the `SpeechKit` library to your app target.
 
 For a package manifest:
 
 ```swift
-.package(url: "https://github.com/SENTINELITE/SpeechKit.git", from: "3.1.0")
+.package(url: "https://github.com/SENTINELITE/SpeechKit.git", from: "4.0.0")
 ```
 
 Then import it where you need speech features:
@@ -336,7 +336,7 @@ await speech.clearCredentials()
 
 Keychain helps protect data at rest; it cannot hide a key from a process allowed to read it. App Attest gives the relay an app/device authenticity signal and request proofs, not user identity, consent, immunity to runtime hooks, or a hard spend limit. Configure server-side replay checks, quotas, concurrency/duration limits, redacted logging, and retention/deletion policy. Review device behavior and run authorized vendor canaries before release; compiling these examples does not prove either.
 
-See [Shipping SpeechKit in production](Sources/SpeechKit/SpeechKit.docc/ShippingInProduction.md) and [Migrating to 3.0](Sources/SpeechKit/SpeechKit.docc/MigratingTo3.md) for deployment and source migration details. Provider-key examples below are for BYOK or local testing only.
+See [Shipping SpeechKit in production](Sources/SpeechKit/SpeechKit.docc/ShippingInProduction.md) [Migrating to 4.0](Sources/SpeechKit/SpeechKit.docc/MigratingTo4.md), and [Migrating to 3.0](Sources/SpeechKit/SpeechKit.docc/MigratingTo3.md) for deployment and source migration details. Provider-key examples below are for BYOK or local testing only.
 
 ## Chapter 1: Create a Speech Service
 
