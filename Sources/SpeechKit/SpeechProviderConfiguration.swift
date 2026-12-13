@@ -736,7 +736,8 @@ public struct GeminiConfiguration: Sendable, Equatable {
     public var languageCodes: [String]
     /// Literal terms that may appear in recordings or realtime audio.
     ///
-    /// Gemini rejects a custom vocabulary combined with diarization or word timestamps.
+    /// Gemini Transcribe 1 accepts a custom vocabulary with diarization and word
+    /// timestamps. The deprecated Gemini 3.5 Transcribe rejects that combination.
     public var customVocabulary: [String]
     /// The transcription mode used for file uploads and realtime sessions.
     public var mode: GeminiTranscriptionMode
@@ -765,8 +766,8 @@ public struct GeminiConfiguration: Sendable, Equatable {
     /// Creates a Gemini configuration with a long-lived API key.
     public init(
         apiKey: String = "",
-        fileTranscriptionModelID: GeminiFileTranscriptionModelID = .transcribe35,
-        realtimeModelID: GeminiRealtimeModelID = .transcribeLive35,
+        fileTranscriptionModelID: GeminiFileTranscriptionModelID = .transcribe1,
+        realtimeModelID: GeminiRealtimeModelID = .transcribeLive1,
         languageCodes: [String] = [],
         customVocabulary: [String] = [],
         mode: GeminiTranscriptionMode = .verbatim,
@@ -802,8 +803,8 @@ public struct GeminiConfiguration: Sendable, Equatable {
     /// Creates a Gemini configuration with any credential.
     public init(
         credential: SpeechCredential,
-        fileTranscriptionModelID: GeminiFileTranscriptionModelID = .transcribe35,
-        realtimeModelID: GeminiRealtimeModelID = .transcribeLive35,
+        fileTranscriptionModelID: GeminiFileTranscriptionModelID = .transcribe1,
+        realtimeModelID: GeminiRealtimeModelID = .transcribeLive1,
         languageCodes: [String] = [],
         customVocabulary: [String] = [],
         mode: GeminiTranscriptionMode = .verbatim,
@@ -1046,7 +1047,7 @@ public enum SpeechFileTranscriptionProvider: String, Sendable, CaseIterable {
     case openAI
     /// Meta Muse Voice Transcribe file transcription.
     case meta
-    /// Gemini 3.5 Transcribe file transcription.
+    /// Gemini Transcribe file transcription.
     case gemini
     /// Mistral Voxtral Transcribe file transcription.
     case mistral

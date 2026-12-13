@@ -123,6 +123,14 @@ struct PublicAPISmokeTests {
             "scribe_v3",
             "scribe_v2_medical",
         ])
+        #expect(GeminiFileTranscriptionModelID.allCases.map(\.rawValue) == [
+            "gemini-transcribe-1",
+            "gemini-3.5-transcribe",
+        ])
+        #expect(GeminiRealtimeModelID.allCases.map(\.rawValue) == [
+            "gemini-transcribe-live-1",
+            "gemini-3.5-transcribe-live",
+        ])
     }
 
     @Test("ElevenLabs detailed file transcription response is public")

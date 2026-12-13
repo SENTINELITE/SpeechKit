@@ -19,7 +19,7 @@ It supports two workflows:
 - Provider-neutral file transcription for simple text results.
 - Provider-specific options and detailed responses when you need timestamps, diarization, usage metadata, or model-specific controls.
 - ElevenLabs Scribe v3 for file uploads and Scribe v3 Live for realtime sessions, with speaker diarization, turn prediction, keyterms, and entity detection.
-- Meta Muse Voice Transcribe and Gemini 3.5 Transcribe for both realtime sessions and file uploads.
+- Meta Muse Voice Transcribe and Gemini Transcribe 1 / Transcribe Live 1 for both realtime sessions and file uploads.
 - Mistral Voxtral Transcribe 3 for realtime sessions and file uploads, with speaker diarization you can turn on per request or per session.
 - Fish Audio Transcribe 1 Pro for file uploads and Transcribe Stream 1 (in preview) for realtime sessions, with speaker labels and word timings.
 - On-device Apple Speech support for apps running on iOS 26, macOS 26, or visionOS 26.
@@ -505,7 +505,7 @@ Meta realtime sessions accept 24 kHz or 16 kHz mono PCM only. Use `.cumulative` 
 
 ### Realtime: Gemini
 
-Gemini 3.5 Transcribe Live streams 16 kHz mono PCM through the Gemini Live API. `GeminiRealtimeOptions` sets the language hints, custom vocabulary, and transcription mode.
+Gemini Transcribe Live 1 (`gemini-transcribe-live-1`, the default) streams 16 kHz mono PCM through the Gemini Live API. The deprecated `GeminiRealtimeModelID.transcribeLive35` still works and uses the same session schema. `GeminiRealtimeOptions` sets the language hints, custom vocabulary, and transcription mode.
 
 ```swift
 let speech = SpeechService(
@@ -804,7 +804,7 @@ Meta biases transcription with language names such as `"English"` or `"Mandarin 
 
 ### File: Gemini
 
-Gemini 3.5 Transcribe accepts up to one hour of audio, or 30 minutes when diarization or word timestamps are on. The provider-neutral API returns text:
+Gemini Transcribe 1 (`gemini-transcribe-1`, the default) accepts up to 8 hours of audio, including word timestamps, or 15 minutes when diarization is on. The deprecated `GeminiFileTranscriptionModelID.transcribe35` still works with its own limits: one hour, or 30 minutes with diarization or word timestamps. Relay credentials and optimized uploads go through SpeechKit's audio import, which stops at 60 minutes. The provider-neutral API returns text:
 
 ```swift
 let text = try await speech.transcribeAudioFile(
@@ -836,9 +836,9 @@ for word in response.words {
 }
 ```
 
-Gemini rejects a custom vocabulary combined with diarization or word timestamps, so pick one or the other per request.
+Gemini Transcribe 1 accepts a custom vocabulary together with diarization and word timestamps. The deprecated 3.5 model rejects that combination, so SpeechKit refuses it locally for `.transcribe35`. Smart mode still cannot be combined with diarization or word timestamps on either model.
 
-For long recordings, start a background interaction instead of waiting on one synchronous request. SpeechKit polls until the interaction completes.
+For long recordings, and for anything over an hour, start a background interaction instead of waiting on one synchronous request. SpeechKit polls until the interaction completes.
 
 ```swift
 let response = try await speech.transcribeGeminiAudioFile(

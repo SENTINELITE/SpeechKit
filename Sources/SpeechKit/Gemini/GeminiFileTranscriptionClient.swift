@@ -2,14 +2,67 @@ import Foundation
 
 /// Gemini file transcription model identifiers supported by SpeechKit.
 public enum GeminiFileTranscriptionModelID: String, Sendable, CaseIterable {
+    /// Gemini Transcribe 1.
+    ///
+    /// Transcribes up to 8 hours per request, including word timestamps, and
+    /// up to 15 minutes with speaker diarization. Custom vocabulary works with
+    /// diarization and word timestamps.
+    /// See <https://aistudio.google.com/docs/models/gemini-transcribe-1>.
+    case transcribe1 = "gemini-transcribe-1"
     /// Gemini 3.5 Transcribe.
+    ///
+    /// Google deprecated this model in favor of Gemini Transcribe 1 and has not
+    /// announced a shutdown date. It transcribes up to 1 hour per request, or
+    /// 30 minutes with diarization or word timestamps.
+    @available(*, deprecated, message: "Google deprecated gemini-3.5-transcribe in favor of gemini-transcribe-1 (no shutdown date announced). Use transcribe1.")
     case transcribe35 = "gemini-3.5-transcribe"
+}
+
+extension GeminiFileTranscriptionModelID {
+    // Synthesized conformance is unavailable once cases are deprecated. Raw values
+    // keep the list free of deprecation warnings.
+    public static let allCases: [Self] = [
+        "gemini-transcribe-1",
+        "gemini-3.5-transcribe",
+    ].compactMap(Self.init(rawValue:))
+
+    /// The longest recording, in seconds, the model accepts in one request.
+    func maxDuration(diarize: Bool, wordTimestamps: Bool) -> TimeInterval {
+        switch rawValue {
+        case "gemini-3.5-transcribe":
+            return diarize || wordTimestamps ? 30 * 60 : 60 * 60
+        default:
+            return diarize ? 15 * 60 : 8 * 60 * 60
+        }
+    }
+
+    /// Whether the model accepts custom vocabulary together with diarization or word timestamps.
+    var allowsVocabularyWithAnnotations: Bool {
+        rawValue != "gemini-3.5-transcribe"
+    }
 }
 
 /// Gemini Live transcription model identifiers supported by SpeechKit.
 public enum GeminiRealtimeModelID: String, Sendable, CaseIterable {
+    /// Gemini Transcribe Live 1.
+    ///
+    /// See <https://aistudio.google.com/docs/models/gemini-transcribe-live-1>.
+    case transcribeLive1 = "gemini-transcribe-live-1"
     /// Gemini 3.5 Transcribe Live.
+    ///
+    /// Google deprecated this model in favor of Gemini Transcribe Live 1 and has
+    /// not announced a shutdown date.
+    @available(*, deprecated, message: "Google deprecated gemini-3.5-transcribe-live in favor of gemini-transcribe-live-1 (no shutdown date announced). Use transcribeLive1.")
     case transcribeLive35 = "gemini-3.5-transcribe-live"
+}
+
+extension GeminiRealtimeModelID {
+    // Synthesized conformance is unavailable once cases are deprecated. Raw values
+    // keep the list free of deprecation warnings.
+    public static let allCases: [Self] = [
+        "gemini-transcribe-live-1",
+        "gemini-3.5-transcribe-live",
+    ].compactMap(Self.init(rawValue:))
 }
 
 /// Transcription modes supported by Gemini.
@@ -45,7 +98,7 @@ public enum GeminiProcessingMode: Sendable, Equatable {
     /// Start a background interaction and poll it at the given interval, in seconds.
     ///
     /// Use this for long recordings, because a synchronous request for an hour
-    /// of audio can outlast the request timeout.
+    /// or more of audio can outlast the request timeout.
     case background(pollInterval: TimeInterval)
 }
 
@@ -57,7 +110,8 @@ public struct GeminiFileTranscriptionOptions: Sendable, Equatable {
     public var languageCodes: [String]
     /// Literal terms that may appear in the recording.
     ///
-    /// Gemini rejects a custom vocabulary combined with diarization or word timestamps.
+    /// Gemini Transcribe 1 accepts a custom vocabulary with diarization and word
+    /// timestamps. The deprecated Gemini 3.5 Transcribe rejects that combination.
     public var customVocabulary: [String]
     /// The transcription mode for the request.
     public var mode: GeminiTranscriptionMode
@@ -76,7 +130,7 @@ public struct GeminiFileTranscriptionOptions: Sendable, Equatable {
 
     /// Creates Gemini file transcription options.
     public init(
-        modelID: GeminiFileTranscriptionModelID = .transcribe35,
+        modelID: GeminiFileTranscriptionModelID = .transcribe1,
         languageCodes: [String] = [],
         customVocabulary: [String] = [],
         mode: GeminiTranscriptionMode = .verbatim,
@@ -258,8 +312,6 @@ struct GeminiFileTranscriptionClient {
     private let routeOriginPolicy: GeminiRoute.OriginPolicy
     private static let pendingStatuses: Set<String> = ["queued", "in_progress"]
     private let maxInlineRequestBytes: Int64 = 100 * 1024 * 1024
-    private let maxUploadDuration: TimeInterval = 3600
-    private let maxAnnotatedUploadDuration: TimeInterval = 1800
     private let allowedExtensions: Set<String> = [
         "wav", "mp3", "mpeg", "mpga", "aiff", "aif", "aac", "ogg", "opus", "flac", "m4a", "mp4", "webm"
     ]
@@ -682,7 +734,8 @@ struct GeminiFileTranscriptionClient {
     private func validate(_ options: GeminiFileTranscriptionOptions) throws {
         let wantsWordTimestamps = options.timestampGranularities.contains(.word)
 
-        if !options.customVocabulary.isEmpty, options.diarize || wantsWordTimestamps {
+        if !options.customVocabulary.isEmpty, options.diarize || wantsWordTimestamps,
+           !options.modelID.allowsVocabularyWithAnnotations {
             throw SpeechError.providerFailure(
                 provider: .gemini,
                 reason: .requestFailed)
@@ -710,8 +763,10 @@ struct GeminiFileTranscriptionClient {
     }
 
     private func maxDuration(for options: GeminiFileTranscriptionOptions) -> TimeInterval {
-        let wantsAnnotations = options.diarize || options.timestampGranularities.contains(.word)
-        return wantsAnnotations ? maxAnnotatedUploadDuration : maxUploadDuration
+        options.modelID.maxDuration(
+            diarize: options.diarize,
+            wordTimestamps: options.timestampGranularities.contains(.word)
+        )
     }
 
     private func readFileData(from fileURL: URL) throws -> Data {
